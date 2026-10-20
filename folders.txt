@@ -1,0 +1,104 @@
+/home/harshjethva/Downloads/ecommerce_v10/
+├── .env
+├── docker-compose.yml
+├── jenkins/
+│   └── Dockerfile
+├── jenkins_data/*   
+├── monitoring
+|        ├── grafana/
+|        |    └── provisioning/
+|        |        ├── dashboards/
+|        |        │   └── dashboards.yml
+|        |        └── datasources/
+|        |            └── datasources.yml
+|        ├── loki/
+|        │   └── loki-config.yml
+|        ├── prometheus/
+|        │   └── prometheus.yml
+|        └── promtail/
+|            └── promtail-config.yml
+├── nginx/
+│   └── default.conf
+|   |- certs
+        |- nginx-selfsigned.crt
+        |- nginx-selfsigned.key
+├── ngrok/
+│   └── policy.yml
+├── nginx.conf/
+├── registry_data/
+├── shopsphere/
+├── shopsphere-backend/
+│   ├── .dockerignore
+│   ├─] .env (ignored)
+│   ├── .env.example
+│   ├── .gitignore
+│   ├─] .vscode/ (ignored)
+│   ├── Dockerfile
+│   ├── Jenkinsfile
+│   ├── apps/* (ignored)
+│   ├── core/
+│   │   ├── __init__.py
+│   │   ├── asgi.py
+│   │   ├── celery.py
+│   │   ├── routing.py
+│   │   ├── settings.py
+│   │   ├── urls.py
+│   │   ├── views.py
+│   │   └── wsgi.py
+│   ├─] db.sqlite3 (ignored)
+│   ├─] debug_output.txt (ignored)
+│   ├─] debug_pinecone.py (ignored)
+│   ├─] debug_target_rag.py (ignored)
+│   ├─] error.html (ignored)
+│   ├─] error_debug.html (ignored)
+│   ├── information.txt
+│   ├── learning.txt
+│   ├── manage.py
+│   ├─] manual_test.py (ignored)
+│   ├── requirements.txt
+│   ├─] reuirem.py (ignored)
+│   ├── seed_catalog.py
+│   
+└── shopsphere-frontend/
+    ├─] .env (ignored)
+    ├── .env.example
+    ├── .gitignore
+    ├── Dockerfile
+    ├── Jenkinsfile
+    ├── README.md
+    ├── bun.lockb
+    ├── components.json
+    ├── db.json
+    ├─] dist/ (ignored)
+    ├── eslint.config.js
+    ├── index.html
+    ├── information.txt
+    ├── jenkins_backup.tar.gz
+    ├─] node_modules/ (ignored)
+    ├── package-lock.json
+    ├── package.json
+    ├── postcss.config.js
+    ├── public/
+    │   ├── placeholder.svg
+    │   └── robots.txt
+    ├── src/
+    │   
+    │   ├── main.tsx
+    │   ├── 
+    │   ├── services/
+    │   │   └── websocket.ts
+    │   ├── test/
+    │   │   ├── Main.java
+    │   │   ├── example.test.ts
+    │   │   └── setup.ts
+    │   ├── types/
+    │   │   └── chat.ts
+    │   ├── utils/
+    │   │   └── errorHandler.ts
+    │   └── vite-env.d.ts
+    ├── tailwind.config.ts
+    ├── tsconfig.app.json
+    ├── tsconfig.json
+    ├── tsconfig.node.json
+    ├── vite.config.ts
+    └── vitest.config.ts

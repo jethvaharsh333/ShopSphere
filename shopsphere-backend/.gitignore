@@ -1,0 +1,84 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.so
+*.egg-info/
+*.egg
+
+# Environment & config
+.env
+*.env
+*.venv
+venv/
+ENV/
+env/
+
+# Django / SQLite
+db.sqlite3
+*.log
+*.pot
+
+# Redis / Celery
+celerybeat-schedule
+celerybeat.pid
+
+# Coverage / testing
+.coverage
+htmlcov/
+.tox/
+nosetests.xml
+coverage.xml
+*.cover
+*.py,cover
+.cache
+.pytest_cache/
+junit.xml
+
+# Migrations (optional: keep if you want versioned schema)
+*/migrations/__pycache__/
+*/migrations/*.pyc
+
+# IDE / Editor
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Docker
+*.pid
+*.seed
+*.pid.lock
+docker-compose.override.yml
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Static & media
+media/
+*.png
+*.jpg
+*.jpeg
+*.gif
+
+# Debug / temp
+debug_output.txt
+error.html
+error_debug.html
+manual_test.py
+reuirem.py
+debug_*.py
+
+# Dependency files
+*.egg-info/
+*.egg
+dist/
+build/
+*.bak
+
+# Node (frontend assets)
+node_modules/
+npm-debug.log
+yarn-error.log

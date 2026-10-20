@@ -1,0 +1,37 @@
+# TELLS PROMETHEUS WHERE TO COLLECT METRICS FROM
+
+global:
+  scrape_interval: 4s  # Collect data every 15 seconds
+
+scrape_configs:
+  # Monitor Prometheus itself
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']  # Prometheus exposes its own metrics
+
+  # Monitor Docker containers (CPU, RAM, network)
+  - job_name: 'cadvisor'
+    static_configs:
+      - targets: ['cadvisor:8080']  # cAdvisor provides container stats
+      # container_cpu_usage_seconds_total{name="ecommerce-backend"} 245.6
+      # container_memory_usage_bytes{name="ecommerce-frontend"} 524288000
+      # container_network_receive_bytes_total{name="nginx"} 1024000000
+
+  # Monitor the host machine (Ubuntu server)
+  - job_name: 'node-exporter'
+    static_configs:
+      - targets: ['node-exporter:9100']  # Node Exporter gives host metrics
+      # node_cpu_seconds_total{mode="idle"} 45678.9
+      # node_memory_MemAvailable_bytes 8589934592
+      # node_filesystem_avail_bytes{mountpoint="/"} 50000000000
+
+  # Monitor your Django backend
+  - job_name: 'django-backend'
+    static_configs:
+      - targets: ['ecommerce-backend:8000']  # Your backend container
+    metrics_path: '/metrics'  # We'll add this endpoint (Step 3)
+
+  # Monitor Nginx
+  - job_name: 'nginx'
+    static_configs:
+      - targets: ['nginx-exporter:9113']

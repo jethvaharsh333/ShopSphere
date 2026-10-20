@@ -1,0 +1,269 @@
+services:
+  jenkins:
+    build: ./jenkins
+    container_name: jenkins
+    user: root
+    ports:
+      - "9090:8080"
+      - "50000:50000"
+    volumes:
+      - jenkins_data:/var/jenkins_home # stores your Jenkins configuration, plugins, users, and job history
+      - /var/run/docker.sock:/var/run/docker.sock # bridge that lets the Jenkins docker container talk to your Ubuntu Docker engine
+      # - ./:/var/jenkins_home/workspace/ecommerce
+      # - /home/harshjethva/Downloads/ecommerce_v10:/var/jenkins_home/workspace/ecommerce_v10
+      - /home/harshjethva/Downloads/ecommerce_v10:/etc/docker-compose/ecommerce # Provides a fixed, absolute path for your docker-compose.yml that doesn't change even if you rename your Jenkins job.
+    environment:
+      - DOCKER_HOST=unix:///var/run/docker.sock
+      - JENKINS_OPTS=--prefix=/jenkins
+    restart: always
+    networks:
+      - ecommerce-network
+
+  registry:
+    image: registry:2
+    container_name: registry
+    ports:
+      - "5000:5000"
+    volumes:
+      - registry_data:/var/lib/registry
+    restart: always
+    networks:
+      - ecommerce-network
+
+  ecommerce-frontend:
+    image: 10.0.3.253:5000/ecommerce-frontend:${FRONTEND_TAG:-latest}
+    build:
+      context: ./shopsphere-frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_URL: ${VITE_API_URL}
+        VITE_WS_URL: ${VITE_WS_URL}
+    container_name: ecommerce-frontend
+    env_file:
+      - ./shopsphere-frontend/.env
+    restart: always
+    networks:
+      - ecommerce-network
+    depends_on:
+      - ecommerce-backend
+
+  ecommerce-backend:
+    image: 10.0.3.253:5000/ecommerce-backend:${BACKEND_TAG:-latest}
+    build:
+      context: ./shopsphere-backend
+      dockerfile: Dockerfile
+      args:
+        DATABASE_URL: ${DATABASE_URL}
+        EMAIL_USER: ${EMAIL_USER}
+        EMAIL_PASS: ${EMAIL_PASS}
+        HF_TOKEN: ${HF_TOKEN}
+        PINECONE_API_KEY: ${PINECONE_API_KEY}
+        SECRET_KEY: ${SECRET_KEY}
+        DEBUG: ${DEBUG}
+        STRIPE_PUBLISHABLE_KEY: ${STRIPE_PUBLISHABLE_KEY}
+        STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY}
+        STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET}
+        GROQ_API_KEY: ${GROQ_API_KEY}
+        CLOUDINARY_CLOUD_NAME: ${CLOUDINARY_CLOUD_NAME}
+        CLOUDINARY_API_KEY: ${CLOUDINARY_API_KEY}
+        CLOUDINARY_API_SECRET: ${CLOUDINARY_API_SECRET}
+        REDIS_URL: ${REDIS_URL}
+        FRONTEND_URL: ${FRONTEND_URL}
+    container_name: ecommerce-backend
+    env_file:
+      - ./shopsphere-backend/.env
+    restart: always
+    networks:
+      - ecommerce-network
+    volumes:
+      - backend_static:/app/staticfiles
+      - backend_media:/app/media
+    labels:
+      - "prometheus.scrape=true"
+      - "prometheus.port=8000"
+      - "prometheus.path=/metrics"
+
+  nginx:
+    image: nginx:alpine
+    container_name: nginx
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./nginx/certs:/etc/nginx/certs:ro
+      - backend_static:/app/staticfiles:ro
+      - backend_media:/app/media:ro
+      - nginx_logs:/var/log/nginx
+    depends_on:
+      - ecommerce-frontend
+      - ecommerce-backend
+      - jenkins
+    restart: always
+    networks:
+      - ecommerce-network
+
+  ngrok:
+    image: ngrok/ngrok:latest
+    container_name: ngrok
+    restart: unless-stopped
+    depends_on:
+      - nginx
+    environment:
+      NGROK_AUTHTOKEN: ${NGROK_AUTHTOKEN}
+    command: http https://nginx:443 --host-header=rewrite --verify-upstream-tls=false
+    networks:
+      - ecommerce-network
+
+  # cloudflared:
+  #   image: cloudflare/cloudflared:latest
+  #   container_name: cloudflared
+  #   restart: unless-stopped
+  #   depends_on:
+  #     - nginx
+  #   command: tunnel --no-autoupdate --url https://nginx:443 --no-tls-verify
+  #   networks:
+  #     - ecommerce-network
+
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: prometheus
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+    ports:
+      - "9091:9090"  # Changed from 9090 to avoid conflicts
+    restart: unless-stopped
+    networks:
+      - ecommerce-network
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: grafana
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro 
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_PASSWORD:-admin}
+      - GF_USERS_ALLOW_SIGN_UP=false
+      # Server configuration
+      - GF_SERVER_ROOT_URL=https://uncited-unpreventively-treva.ngrok-free.dev/grafana
+      - GF_SERVER_SERVE_FROM_SUB_PATH=true
+      - GF_SERVER_DOMAIN=uncited-unpreventively-treva.ngrok-free.dev
+      - GF_SERVER_ENFORCE_DOMAIN=false
+      # AUTO SIGN-IN (Anonymous Access)
+      - GF_AUTH_ANONYMOUS_ENABLED=true
+      - GF_AUTH_ANONYMOUS_ORG_NAME=Main Org.
+      - GF_AUTH_ANONYMOUS_ORG_ROLE=Viewer
+      - GF_AUTH_ANONYMOUS_HIDE_VERSION=true
+      # Security
+      - GF_SECURITY_ALLOW_EMBEDDING=true
+      - GF_SECURITY_COOKIE_SAMESITE=none  
+      - GF_SECURITY_COOKIE_SECURE=true    
+      - GF_LIVE_MAX_CONNECTIONS=0
+      - GF_SECURITY_CSRF_TRUSTED_ORIGINS=uncited-unpreventively-treva.ngrok-free.dev
+      # API settings - ADD THESE LINES
+      # - GF_FEATURE_TOGGLES_ENABLE=publicDashboards
+      # - GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH=
+    ports:
+      - "3000:3000"
+    restart: unless-stopped
+    networks:
+      - ecommerce-network
+    depends_on:
+      - prometheus
+      - loki
+
+  loki:
+    image: grafana/loki:latest
+    container_name: loki
+    volumes:
+      - ./monitoring/loki/loki-config.yml:/etc/loki/local-config.yaml:ro
+      - loki_data:/loki
+    ports:
+      - "3100:3100"
+    command: -config.file=/etc/loki/local-config.yaml
+    restart: unless-stopped
+    networks:
+      - ecommerce-network
+
+  promtail:
+    image: grafana/promtail:latest
+    container_name: promtail
+    volumes:
+      - ./monitoring/promtail/promtail-config.yml:/etc/promtail/config.yml:ro
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - /var/log:/var/log:ro
+      - promtail_positions:/tmp 
+      - nginx_logs:/nginx-logs:ro     
+    command: -config.file=/etc/promtail/config.yml
+    restart: unless-stopped
+    networks:
+      - ecommerce-network
+    depends_on:
+      - loki
+
+  cadvisor:
+    image: gcr.io/cadvisor/cadvisor:latest
+    container_name: cadvisor
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+      - /dev/disk/:/dev/disk:ro
+    ports:
+      - "8080:8080"
+    restart: unless-stopped
+    networks:
+      - ecommerce-network
+    privileged: true
+    devices:
+      - /dev/kmsg
+
+  node-exporter:
+    image: prom/node-exporter:latest
+    container_name: node-exporter
+    command:
+      - '--path.rootfs=/host'
+    volumes:
+      - /:/host:ro,rslave
+    ports:
+      - "9100:9100"
+    restart: unless-stopped
+    networks:
+      - ecommerce-network
+
+  nginx-exporter:
+    image: nginx/nginx-prometheus-exporter:latest
+    container_name: nginx-exporter
+    command:
+      - '-nginx.scrape-uri=http://nginx:80/nginx_status'
+    ports:
+      - "9113:9113"
+    restart: unless-stopped
+    networks:
+      - ecommerce-network
+    depends_on:
+      - nginx
+
+
+volumes:
+  jenkins_data:
+  registry_data:
+  backend_static:
+  backend_media:
+  prometheus_data:
+  grafana_data:
+  loki_data:
+  promtail_positions:
+  nginx_logs:
+
+networks:
+  ecommerce-network:
+    driver: bridge

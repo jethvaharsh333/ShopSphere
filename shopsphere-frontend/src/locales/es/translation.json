@@ -1,0 +1,119 @@
+{
+    "nav": {
+        "home": "Inicio",
+        "products": "Productos",
+        "wishlist": "Lista de deseos",
+        "orders": "Mis Pedidos",
+        "profile": "Perfil",
+        "cart": "Carrito",
+        "login": "Iniciar Sesión",
+        "register": "Registrarse",
+        "logout": "Cerrar Sesión",
+        "addresses": "Direcciones",
+        "notifications": "Notificaciones",
+        "support": "Soporte"
+    },
+    "auth": {
+        "login": {
+            "title": "Iniciar sesión",
+            "subtitle": "Ingrese su correo electrónico y contraseña para acceder a su cuenta",
+            "email_label": "Correo electrónico",
+            "password_label": "Contraseña",
+            "submit_button": "Iniciar Sesión",
+            "loading_button": "Iniciando Sesión...",
+            "no_account": "¿No tienes una cuenta?",
+            "sign_up_link": "Regístrate"
+        },
+        "register": {
+            "title": "Crear una cuenta",
+            "subtitle": "Ingrese su correo electrónico a continuación para crear su cuenta",
+            "first_name_label": "Nombre",
+            "last_name_label": "Apellido",
+            "email_label": "Correo electrónico",
+            "password_label": "Contraseña",
+            "confirm_password_label": "Confirmar Contraseña",
+            "phone_label": "Número de teléfono",
+            "submit_button": "Crear Cuenta",
+            "loading_button": "Creando Cuenta...",
+            "existing_account": "¿Ya tienes una cuenta?",
+            "sign_in_link": "Iniciar sesión"
+        }
+    },
+    "home": {
+        "welcome": "Bienvenido a ShopSphere",
+        "featured_products": "Productos Destacados",
+        "shop_now": "Comprar Ahora",
+        "view_all": "Ver Todo",
+        "handpicked_text": "Productos seleccionados solo para ti",
+        "no_featured": "No hay productos destacados disponibles todavía.",
+        "browse_all": "Navegar por todos los productos"
+    },
+    "common": {
+        "loading": "Cargando...",
+        "error": "Error",
+        "success": "Éxito",
+        "search_placeholder": "Buscar productos...",
+        "all": "Todos",
+        "add": "Agregar",
+        "out_of_stock": "Agotado",
+        "featured": "Destacado",
+        "back": "Volver"
+    },
+    "product": {
+        "not_found": "Producto no encontrado",
+        "back_to_products": "Volver a productos",
+        "share_this": "Compartir este producto",
+        "no_description": "No hay descripción disponible.",
+        "quantity": "Cantidad",
+        "in_stock": "en stock",
+        "add_to_cart": "Añadir al carrito",
+        "reviews": "Reseñas de Clientes",
+        "write_review": "Escribir una reseña",
+        "rating": "Calificación",
+        "review_title": "Título",
+        "review_summary_placeholder": "Resumen de tu reseña",
+        "review_comment": "Comentario",
+        "review_experience_placeholder": "Comparte tu experiencia",
+        "submit_review": "Enviar Reseña",
+        "submitting_review": "Enviando...",
+        "no_reviews": "Aún no hay reseñas. ¡Sé el primero en opinar!"
+    },
+    "cart": {
+        "title": "Carrito de Compras",
+        "empty": "Tu carrito está vacío",
+        "empty_subtitle": "Navega por nuestros productos y añade artículos a tu carrito.",
+        "continue_shopping": "Continuar Comprando",
+        "sign_in_view": "Inicia sesión para ver tu carrito",
+        "summary": "Resumen del Pedido",
+        "subtotal": "Subtotal",
+        "shipping": "Envío",
+        "shipping_calculated": "Calculado en el pago",
+        "total": "Total",
+        "checkout": "Pagar"
+    },
+    "listing": {
+        "all_products": "Todos los Productos",
+        "featured_products": "Productos Destacados",
+        "results_for": "Resultados para",
+        "products_found": "productos encontrados",
+        "product_found": "producto encontrado",
+        "sort_by": "Ordenar por",
+        "newest": "Más Recientes",
+        "price_low_high": "Precio: Bajo → Alto",
+        "price_high_low": "Precio: Alto → Bajo",
+        "name": "Nombre",
+        "no_products": "No se encontraron productos",
+        "try_adjusting": "Intenta ajustar tus filtros o búsqueda"
+    },
+    "hero": {
+        "title": "Descubre Productos de Calidad",
+        "subtitle": "Explora nuestra colección seleccionada de productos premium a precios inmejorables.",
+        "featured_items": "Artículos Destacados"
+    },
+    "footer": {
+        "brand_text": "Tu tienda única para productos de calidad a excelentes precios.",
+        "shop": "Tienda",
+        "account": "Cuenta",
+        "rights_reserved": "Todos los derechos reservados."
+    }
+}

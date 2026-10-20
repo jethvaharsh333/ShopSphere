@@ -1,0 +1,63 @@
+pipeline {
+    agent any
+
+    environment {
+        REGISTRY = "10.0.3.253:5000"
+        IMAGE_NAME = "ecommerce-frontend"
+        IMAGE_TAG = "${BUILD_NUMBER}"
+        COMPOSE_PROJECT = "ecommerce_v10"
+    }
+
+    stages {
+        stage('Build Docker Image') {
+            steps {
+                sh """
+                    docker build \
+                        --build-arg VITE_API_URL=${VITE_API_URL} \
+                        --build-arg VITE_WS_URL=${VITE_WS_URL} \
+                        -t ${REGISTRY}/${IMAGE_NAME}:${IMAGE_TAG} .
+                """
+            }
+        }
+
+        stage('Push to Registry') {
+            steps {
+                sh """
+                    docker push ${REGISTRY}/${IMAGE_NAME}:${IMAGE_TAG}
+                """
+            }
+        }
+
+        stage('Deploy') {
+            steps {
+                sh """
+                    FRONTEND_TAG=${IMAGE_TAG} docker compose \
+                        -f /etc/docker-compose/ecommerce/docker-compose.yml \
+                        -p ${COMPOSE_PROJECT} \
+                        up -d ${IMAGE_NAME}
+
+                    docker compose -f /etc/docker-compose/ecommerce/docker-compose.yml -p ${COMPOSE_PROJECT} ps ${IMAGE_NAME}
+                """
+            }
+        }
+
+
+        stage('Cleanup') {
+            steps {
+                sh """
+                    docker image prune -f
+                    docker images --filter "dangling=true" -q | xargs -r docker rmi || true
+                """
+            }
+        }
+    }
+
+    post {
+        success {
+            echo "Frontend deployed from registry! Build #${BUILD_NUMBER}"
+        }
+        failure {
+            echo "Deployment failed!"
+        }
+    }
+}

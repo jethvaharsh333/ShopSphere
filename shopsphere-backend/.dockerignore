@@ -1,0 +1,6 @@
+# shopsphere-backend/.dockerignore
+node_modules
+venv
+.git
+*.log
+__pycache__

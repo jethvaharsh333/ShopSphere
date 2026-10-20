@@ -1,0 +1,45 @@
+# TELLS PROMTAIL WHERE TO FIND LOGS and scraps and then pushes to loki
+# Docker Container Logs → Promtail → Loki → Grafana (view)
+
+server:
+  http_listen_port: 9080
+  grpc_listen_port: 0
+
+positions:
+  filename: /tmp/positions.yaml
+
+clients:
+  - url: http://loki:3100/loki/api/v1/push
+
+scrape_configs:
+  # 1. Collect logs from ALL Docker containers
+  - job_name: docker
+    static_configs:
+      - targets:
+          - localhost
+        labels:
+          job: "docker_logs"
+          __path__: "/var/lib/docker/containers/*/*-json.log"
+    pipeline_stages:
+      - docker: {}
+      - drop:
+          source: "log"
+          expression: ".*caller=metrics\\.go.*"
+          drop_counter_reason: "loki_internal_metrics"
+      - drop:
+          source: "log"
+          expression: ".*caller=engine\\.go.*"
+          drop_counter_reason: "loki_internal_engine"
+      - drop:
+          source: "log"
+          expression: ".*caller=roundtrip\\.go.*"
+          drop_counter_reason: "loki_internal_roundtrip"
+
+  # 2. Collect Nginx access logs
+  # - job_name: nginx
+  #   static_configs:
+  #     - targets:
+  #         - localhost
+  #       labels:
+  #         job: "nginx"
+  #         __path__: "/nginx-logs/*.log" 

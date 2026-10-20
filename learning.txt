@@ -1,0 +1,120 @@
+Django Backend (ecommerce-backend)
+├── Running on port 8000
+├── Uses PostgreSQL database
+├── Serves API endpoints like /api/auth/, /api/catalog/, etc.
+├── Has health check at /api/health/
+└── Configured with CORS, Stripe, Cloudinary, Redis
+
+React Frontend (ecommerce-frontend)
+├── Running on port 80 (inside container)
+├── Talks to backend via https://unalliterated-luis-datedly.ngrok-free.dev/api/
+└── Uses WebSocket at wss://unalliterated-luis-datedly.ngrok-free.dev
+
+Nginx
+├── Reverse proxy in front of everything
+├── Handles SSL termination
+├── Routes /api/ → backend
+├── Routes / → frontend
+└── Exposes via ngrok tunnel
+
+Jenkins
+└── Builds and deploys your containers
+
+Docker Registry
+└── Stores your custom images (10.0.3.253:5000)
+
+1. Prometheus
+Purpose: 
+    Metrics collection and storage
+What it monitors:
+    CPU/Memory usage
+    Request rates
+    Response times
+    Custom application metrics
+How it works:
+    Scrapes (pulls) metrics from endpoints at regular intervals
+    Stores time-series data
+    Provides query language (PromQL)
+Example Use Cases:
+    "How many requests per second is my backend handling?"
+    "What's the average response time of /api/products/?"
+    "Is my container running out of memory?"
+
+2. Grafana
+Purpose: 
+    Visualization and dashboarding
+What it does:
+    Creates beautiful graphs from Prometheus data
+    Sets up alerts (email, Slack, etc.)
+    Combines metrics and logs in one view
+    Think of it as: The "frontend" for your monitoring data
+Example Dashboards:
+    System health (CPU, RAM, disk)
+    Application performance (API latency, error rates)
+    Business metrics (orders/hour, revenue)
+
+3. Loki
+Purpose: 
+    Log aggregation (like Elasticsearch but lighter)
+What it collects:
+    Application logs (Django, React errors)
+    Container logs (Docker stdout/stderr)
+    Nginx access logs
+Why use it:
+    Cheaper than Elasticsearch
+    Designed to work with Grafana
+    Labels logs instead of indexing full text
+Example Queries:
+    "Show me all 500 errors from the backend in the last hour"
+    "What did user X do before checkout failed?"
+
+┌─────────────────────────────────────────────────────────────┐
+│                     EXISTING STACK                          │
+│                                                             │
+│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐     │
+│  │   Backend    │  │  Frontend    │  │    Nginx     │     │
+│  │ (Django:8000)│  │ (React:80)   │  │   (Port 80)  │     │
+│  └──────┬───────┘  └──────┬───────┘  └──────┬───────┘     │
+│         │ logs            │ logs            │ logs         │
+│         │ metrics         │ metrics         │ metrics      │
+└─────────┼─────────────────┼─────────────────┼──────────────┘
+          │                 │                 │
+          ▼                 ▼                 ▼
+┌─────────────────────────────────────────────────────────────┐
+│                    MONITORING STACK                         │
+│                                                             │
+│  ┌─────────────────────────────────────────────────┐       │
+│  │              Promtail (log shipper)             │       │
+│  │  • Reads /var/lib/docker/containers/*.log       │       │
+│  │  • Reads /var/log/nginx/*.log                   │       │
+│  └───────────────────┬─────────────────────────────┘       │
+│                      │                                      │
+│                      ▼                                      │
+│             ┌────────────────┐                              │
+│             │      Loki      │ ◄──────────┐                       │
+│             │ (log database) │            │                       │
+│             └────────────────┘            │                       │
+│                                           │                       │
+│  ┌────────────┐  ┌────────────┐           │                       │
+│  │  cAdvisor  │  │   Node     │           │                       │
+│  │ (container │  │  Exporter  │           │                       │
+│  │  metrics)  │  │  (host)    │           │                       │
+│  └─────┬──────┘  └─────┬──────┘           │                       │
+│       1│ exposes      2│ exposes          │                       │
+│        │ :8080/metrics │ :9100/metrics    |                       │
+│        ▼               ▼                  │                       │
+│  ┌──────────────────────────────┐   ──────                      │
+│  │        Prometheus            │  │                       │
+│  │    (metrics database)        │  │                       │
+│  │  • Scrapes every 15 seconds  │  │                       │
+│  └──────────┬───────────────────┘  │                       │
+│            1│                     2│                       │
+│             ▼                      ▼                       │
+│        ┌──────────────────────────────────┐               │
+│        │           Grafana                │               │
+│        │   • Dashboards                   │               │
+│        │   • Alerts                       │               │
+│        │   • Query metrics + logs         │               │
+│        └──────────────────────────────────┘               │
+│              Access: http://localhost:3000                 │
+└─────────────────────────────────────────────────────────────┘

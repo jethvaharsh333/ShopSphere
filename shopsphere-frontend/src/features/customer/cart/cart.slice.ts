@@ -1,0 +1,77 @@
+import { createSlice } from '@reduxjs/toolkit';
+import type { CartItem, OperationState } from '@/features/admin/types';
+import { fetchCart, addToCart, updateCartQuantity, removeFromCart, clearCart } from './cart.thunks';
+
+interface CartState {
+  items: OperationState<CartItem[]>;
+  add: OperationState;
+  update: OperationState;
+  remove: OperationState;
+}
+
+const initialState: CartState = {
+  items: { loading: false, error: null, data: [] },
+  add: { loading: false, error: null },
+  update: { loading: false, error: null },
+  remove: { loading: false, error: null },
+};
+
+const cartSlice = createSlice({
+  name: 'cart',
+  initialState,
+  reducers: {
+    resetCart(state) {
+      state.items = { loading: false, error: null, data: [] };
+    },
+  },
+  extraReducers: (builder) => {
+    // Fetch
+    builder.addCase(fetchCart.pending, (state) => { state.items.loading = true; state.items.error = null; });
+    builder.addCase(fetchCart.fulfilled, (state, action) => { state.items.loading = false; state.items.data = action.payload; });
+    builder.addCase(fetchCart.rejected, (state, action) => { state.items.loading = false; state.items.error = action.payload as string; });
+
+    // Add
+    builder.addCase(addToCart.pending, (state) => { state.add.loading = true; state.add.error = null; });
+    builder.addCase(addToCart.fulfilled, (state, action) => {
+      state.add.loading = false;
+      const index = state.items.data?.findIndex((i) => i.cartItemId === action.payload.cartItemId);
+      if (index !== undefined && index !== -1 && state.items.data) {
+        // Update existing item
+        state.items.data[index] = { ...state.items.data[index], ...action.payload };
+      } else {
+        // Add new item
+        state.items.data?.push(action.payload);
+      }
+    });
+    builder.addCase(addToCart.rejected, (state, action) => { state.add.loading = false; state.add.error = action.payload as string; });
+
+    // Update quantity
+    builder.addCase(updateCartQuantity.pending, (state) => { state.update.loading = true; state.update.error = null; });
+    builder.addCase(updateCartQuantity.fulfilled, (state, action) => {
+      state.update.loading = false;
+      state.items.data = state.items.data?.map((i) => {
+        if (i.cartItemId === action.payload.cartItemId) {
+          // Merge the new data with existing data to preserve expanded product info
+          // action.payload from json-server PATCH response doesn't have expanded localized fields
+          return { ...i, ...action.payload, product: i.product };
+        }
+        return i;
+      });
+    });
+    builder.addCase(updateCartQuantity.rejected, (state, action) => { state.update.loading = false; state.update.error = action.payload as string; });
+
+    // Remove
+    builder.addCase(removeFromCart.pending, (state) => { state.remove.loading = true; state.remove.error = null; });
+    builder.addCase(removeFromCart.fulfilled, (state, action) => {
+      state.remove.loading = false;
+      state.items.data = state.items.data?.filter((i) => i.cartItemId !== action.payload);
+    });
+    builder.addCase(removeFromCart.rejected, (state, action) => { state.remove.loading = false; state.remove.error = action.payload as string; });
+
+    // Clear
+    builder.addCase(clearCart.fulfilled, (state) => { state.items.data = []; });
+  },
+});
+
+export const { resetCart } = cartSlice.actions;
+export default cartSlice.reducer;

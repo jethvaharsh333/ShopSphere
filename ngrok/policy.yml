@@ -1,0 +1,8 @@
+version: 2
+tunnels:
+  https:
+    proto: http
+    addr: nginx:443
+    host_header: uncited-unpreventively-treva.ngrok-free.dev
+    schemes:
+      - https

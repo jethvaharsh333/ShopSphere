@@ -1,0 +1,160 @@
+from rest_framework import viewsets, permissions, status, serializers
+from rest_framework.response import Response
+from rest_framework.decorators import action
+from .models import CartItem, Wishlist, ProductReview
+from .serializers import CartItemSerializer, WishlistSerializer, ProductReviewSerializer, AdminProductReviewSerializer
+from apps.orders.models import Order
+from django.db.models import Q
+from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
+
+from djangorestframework_camel_case.parser import CamelCaseJSONParser
+from apps.interactions.services.moderation_service import ReviewModerationService
+
+class CartViewSet(viewsets.ModelViewSet):
+    parser_classes = [CamelCaseJSONParser, MultiPartParser, FormParser, JSONParser]
+    queryset = CartItem.objects.none()
+    serializer_class = CartItemSerializer
+    permission_classes = [permissions.IsAuthenticated]
+    lookup_field = 'cart_item_id'
+
+    def get_queryset(self):
+        return CartItem.objects.filter(user_id=self.request.user)
+
+    def perform_create(self, serializer):
+        product = serializer.validated_data['product_id']
+        user = self.request.user
+        
+        existing_item = CartItem.objects.filter(user_id=user, product_id=product).first()
+        if existing_item:
+            existing_item.quantity += serializer.validated_data.get('quantity', 1)
+            existing_item.save()
+            return 
+        
+        serializer.save(user_id=user)
+
+    @action(detail=False, methods=['delete'])
+    def clear(self, request):
+        self.get_queryset().delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+class WishlistViewSet(viewsets.ModelViewSet):
+    queryset = Wishlist.objects.none()
+    serializer_class = WishlistSerializer
+    permission_classes = [permissions.IsAuthenticated]
+    lookup_field = 'wishlist_id'
+
+    def get_queryset(self):
+        return Wishlist.objects.filter(user_id=self.request.user)
+
+    def perform_create(self, serializer):
+        serializer.save(user_id=self.request.user)
+
+ 
+
+class ProductReviewViewSet(viewsets.ModelViewSet):
+    queryset = ProductReview.objects.none()
+    # serializer_class = ProductReviewSerializer
+    permission_classes = [permissions.IsAuthenticatedOrReadOnly]
+    lookup_field = 'review_id'
+
+    def get_serializer_class(self):
+        if self.request.user.is_authenticated and self.request.user.is_admin:
+            return AdminProductReviewSerializer
+        return ProductReviewSerializer
+
+    def get_queryset(self):
+        user = self.request.user
+        queryset = ProductReview.objects.all()
+        is_admin = user.is_authenticated and (getattr(user, 'is_admin', False) or user.is_staff)
+
+        if not is_admin:
+            # CUSTOMER/ANONYMOUS FILTERING:
+            # Show if (Approved) OR (It belongs to the current logged-in user)
+        # # User sees approved reviews OR their own pending ones
+        #     if user.is_authenticated:
+        #         queryset = queryset.filter(Q(moderation_status='approved') | Q(user_id=user))
+            
+            # Anonymous users only see approved reviews
+            queryset = queryset.filter(moderation_status='approved')
+        
+        status_param = self.request.query_params.get('status')
+        print(status_param)
+        if status_param:
+            queryset = queryset.filter(moderation_status=status_param)
+
+        # 3. PRODUCT FILTER
+        product_id = self.request.query_params.get('product_id')
+        print(product_id)
+        if product_id:
+            queryset = queryset.filter(product_id=product_id)
+
+        return queryset
+
+    def create(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        
+        # ... (Duplicate and Purchase Checks) ...
+        user = request.user
+        product = serializer.validated_data.get('product_id')
+        
+        # Perform Checks
+        if ProductReview.objects.filter(user_id=user, product_id=product).exists():
+            return Response({"product_id": "Already reviewed."}, status=400)
+            
+        if not Order.objects.filter(user=user, items__product=product, status='delivered').exists():
+            return Response({"product_id": "Purchase required."}, status=400)
+
+        # Moderation
+        title = serializer.validated_data.get('title', '')
+        comment = serializer.validated_data.get('comment', '')
+        is_safe, reason = ReviewModerationService().moderate_review(f"{title}\n{comment}")
+
+        if not is_safe:
+            # SAVE AS PENDING AND RETURN ERROR
+            serializer.save(user_id=user, moderation_status='pending', moderation_notes=reason)
+            return Response(
+                {"comment": f"Flagged for moderation: {reason}"}, 
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        # SUCCESS
+        instance = serializer.save(user_id=user, moderation_status='approved')
+        return Response(self.get_serializer(instance).data, status=status.HTTP_201_CREATED)
+
+    def update(self, request, *args, **kwargs):
+        partial = kwargs.pop('partial', False)
+        instance = self.get_object()
+        print(request.data)
+        serializer = self.get_serializer(instance, data=request.data, partial=partial)
+        serializer.is_valid(raise_exception=True)
+
+        user = request.user
+        # 1. Admin bypass
+        if user.is_staff or (hasattr(user, 'is_admin') and user.is_admin):
+            serializer.save() # Use save() directly to be safe
+            print(serializer.data)
+            return Response(serializer.data)
+
+        # 2. Customer: check if text changed
+        new_title = serializer.validated_data.get('title', instance.title)
+        new_comment = serializer.validated_data.get('comment', instance.comment)
+
+        if new_title != instance.title or new_comment != instance.comment:
+            is_safe, reason = ReviewModerationService().moderate_review(f"{new_title}\n{new_comment}")
+            
+            if not is_safe:
+                # Save as pending and STOP here
+                serializer.save(moderation_status='pending', moderation_notes=f"Edit Flagged: {reason}")
+                return Response(
+                    {"comment": f"Update flagged: {reason}"}, 
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+            
+            # If safe, save as approved
+            serializer.save(moderation_status='approved', moderation_notes="AI Approved Edit")
+        else:
+            # 3. No text change (e.g. only rating changed), just save
+            serializer.save()
+
+        return Response(serializer.data)

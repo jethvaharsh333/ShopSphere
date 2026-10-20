@@ -1,0 +1,185 @@
+# WebSocket Architecture & Real-Time Setup
+
+This document outlines the engineering implementation for our real-time, bi-directional communication systems using WebSockets, primarily used for the live Customer-to-Admin chat functionality.
+
+---
+
+## 1. System Requirements & Configuration ([settings.py](file:///c:/Users/jethv/Downloads/ECommerce_v6/ECommerce/shopsphere-backend/core/settings.py))
+
+Django is traditionally a synchronous framework. To enable persistent WebSocket connections, we had to shift the underlying architecture to **ASGI** (Asynchronous Server Gateway Interface) and implement **Django Channels** backed by **Redis**.
+
+### A. Core Settings Configuration
+```python
+import os
+
+# 1. Register Channels in INSTALLED_APPS (must be above your own apps)
+INSTALLED_APPS = [
+    # ...
+    'channels',
+    'apps.websocket',
+    'apps.customer_support',
+]
+
+# 2. Tell Django to use ASGI instead of WSGI
+ASGI_APPLICATION = 'core.asgi.application'
+# WSGI_APPLICATION = 'core.wsgi.application'
+
+# 3. Configure the Channel Layer (Redis)
+raw_redis_url = os.getenv('REDIS_URL', 'redis://localhost:6379')
+clean_redis_url = raw_redis_url.strip().strip("'").strip('"')
+
+CHANNEL_LAYERS = {
+    'default': {
+        'BACKEND': 'channels_redis.core.RedisChannelLayer',
+        'CONFIG': {
+            "hosts": [clean_redis_url], 
+        },
+    },
+}
+```
+
+---
+
+## 2. ASGI Application Bootstrapping ([core/asgi.py](file:///c:/Users/jethv/Downloads/ECommerce_v6/ECommerce/shopsphere-backend/core/asgi.py))
+
+When the server boots up (via `daphne`), it uses this file to decide whether an incoming connection is a standard HTTP request or an upgrade to a WebSocket.
+
+```python
+import os
+import django
+from django.core.asgi import get_asgi_application
+
+# 1. Set the settings module & initialize Django first
+os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'core.settings')
+django.setup()
+
+# 2. Import routing and middleware only AFTER django is fully loaded
+from channels.routing import ProtocolTypeRouter, URLRouter
+from apps.websocket.middleware import TokenAuthMiddleware
+from apps.websocket.routing import websocket_urlpatterns
+
+application = ProtocolTypeRouter({
+    "http": get_asgi_application(), # Standard REST API routes
+    "websocket": TokenAuthMiddleware( # Protect WebSockets with JWT
+        URLRouter(
+            websocket_urlpatterns # Hand off to custom routing
+        )
+    ),
+})
+```
+
+---
+
+## 3. JWT WebSocket Authentication ([apps/websocket/middleware.py](file:///c:/Users/jethv/Downloads/ECommerce_v6/ECommerce/shopsphere-backend/apps/websocket/middleware.py))
+
+Unlike standard HTTP requests, WebSockets cannot pass Authorization Headers easily. The React frontend passes the JWT token as a query parameter (e.g., `ws://...?token=xyz`).
+
+```python
+import jwt
+from urllib.parse import parse_qs
+from channels.middleware import BaseMiddleware
+from channels.db import database_sync_to_async
+
+@database_sync_to_async
+def get_user_from_token(token):
+    # Decrypt JWT and lookup the User asynchronously
+    try:
+        payload = jwt.decode(token, settings.SECRET_KEY, algorithms=["HS256"])
+        return User.objects.get(user_id=payload.get("user_id"))
+    except:
+        return AnonymousUser()
+
+class TokenAuthMiddleware(BaseMiddleware):
+    async def __call__(self, scope, receive, send):
+        # 1. Parse the URL query string manually
+        query_string = scope.get("query_string", b"").decode("utf-8")
+        query_params = parse_qs(query_string)
+        token = query_params.get("token")
+        
+        # 2. Attach the user object directly to the connection scope
+        if token:
+            scope["user"] = await get_user_from_token(token[0])
+        else:
+            scope["user"] = AnonymousUser()
+
+        return await super().__call__(scope, receive, send)
+```
+
+---
+
+## 4. Routing & The Consumer ([apps/customer_support/consumers.py](file:///c:/Users/jethv/Downloads/ECommerce_v6/ECommerce/shopsphere-backend/apps/customer_support/consumers.py))
+
+Once authenticated, the traffic hits `websocket_urlpatterns` which routes to our custom [ChatConsumer](file:///c:/Users/jethv/Downloads/ECommerce_v6/ECommerce/shopsphere-backend/apps/customer_support/consumers.py#9-157) based on the UUID of the chat room.
+
+### Connection & Group Creation
+```python
+class ChatConsumer(AsyncWebsocketConsumer):
+    async def connect(self):
+        self.user = self.scope['user']
+        self.room_id = self.scope['url_route']['kwargs']['room_id']
+        self.room_group_name = f'support_chat_{self.room_id}' # The Redis Channel
+        
+        # Disconnect uninvited users
+        if not await self.verify_room_access():
+            await self.close(code=4003)
+            return
+            
+        # Add this individual connection to the shared Redis Room
+        await self.channel_layer.group_add(self.room_group_name, self.channel_name)
+        await self.accept() 
+        
+        # Broadcast "User is Online" to everyone else in the room
+        await self.set_online_status(True)
+        await self.channel_layer.group_send(self.room_group_name, {
+            'type': 'user_status',
+            'user_id': str(self.user.user_id),
+            'is_online': True
+        })
+```
+
+### Broadcasting Messages
+```python
+    async def receive(self, text_data):
+        data = json.loads(text_data)
+        message_type = data.get('type')
+        
+        if message_type == 'chat_message':
+            # 1. Save strictly to the Postgres Database
+            msg = await self.save_message(data.get('message'))
+            
+            # 2. Tell Redis to blast this payload to EVERYONE connected to the group
+            await self.channel_layer.group_send(
+                self.room_group_name,
+                {
+                    'type': 'new_message', # This matches the function name below
+                    'content': msg.content,
+                    'sender_email': self.user.email,
+                }
+            )
+
+    # 3. Redis executes this function on all listening consumers, 
+    # pushing the JSON payload through the raw WebSocket to React.
+    async def new_message(self, event):
+        await self.send(text_data=json.dumps(event))
+```
+
+---
+
+## 5. Interview Preparation: Deep Technical Q&A
+
+If you are asked to defend these architectural decisions regarding WebSockets, use the answers below.
+
+**Q1: Why did you use Django Channels instead of standing up a dedicated Node.js/Socket.io microservice just for chat?**
+- **A:** Architectural cohesion. By using Channels, our WebSocket consumers have native access to the exact same Django ORM, authentication system (users), and PostgreSQL database as our REST APIs. Keeping it under the Django umbrella reduces operational complexity—we don't need to synchronize auth keys between Python and Node.js. 
+
+**Q2: Why do you need Redis for WebSockets to work? Why not just use memory?**
+- **A:** Web servers run across multiple processes/workers (e.g., Gunicorn/Daphne). If Customer A connects to Worker 1, and Admin B connects to Worker 2, Worker 1's memory literally cannot see Worker 2. When Customer A sends a message in the chat room, we use Redis as a high-speed centralized message broker. Worker 1 pushes the message into the Redis "Group", and Redis instantly publishes it to all other listening workers so Admin B receives the text. Memory layers only work on single-process development servers.
+
+**Q3: How are you authenticating WebSocket connections? Standard Django session auth doesn't work well with React SPAs.**
+- **A:** Because standard HTTP `Authorization: Bearer <token>` headers cannot be appended to native browser `WebSocket` handshake APIs natively, I built a custom ASGI [TokenAuthMiddleware](file:///c:/Users/jethv/Downloads/ECommerce_v6/ECommerce/shopsphere-backend/apps/websocket/middleware.py#21-33). Our React frontend passes the JWT transparently via a URL query parameter `ws://...?token=...`. My middleware intercepts the handshake, physically decodes the JWT signature against our secret key, asynchronously fetches the [User](file:///c:/Users/jethv/Downloads/ECommerce_v6/ECommerce/shopsphere-backend/apps/users/models.py#22-53) from Postgres via `database_sync_to_async`, and mounts the user directly to the persistent WebSocket `scope`.
+
+**Q4: Looking at your database calls, why are they all wrapped in `@database_sync_to_async` decorators?**
+- **A:** Django's ORM is fundamentally synchronous. If I ran a standard `Message.objects.create()` inside an `async def` Consumer, it would completely block the asynchronous event loop—meaning single-handedly freezing the entire chat server for everyone while Postgres does an I/O write. The decorator offloads the database query to a separate background thread pool, allowing the ASGI server to continue handling thousands of other concurrent WebSocket pings without stuttering.
+
+**Q5: How do "Typing Indicators" differ from actual messages in your architecture?**
+- **A:** Actual messages trigger a heavy flow: they do a blocking write to PostgreSQL to persist the history, and *then* blast to the Redis group. "Typing Indicators" completely bypass the database. When the React frontend fires `{type: "typing"}`, the Django Consumer skips the ORM and pushes the raw event instantly into the Redis channel layer. It’s strictly ephemeral state distribution, optimizing memory and disk I/O.

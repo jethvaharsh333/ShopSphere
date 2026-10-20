@@ -1,0 +1,3 @@
+is this can be done with langrpah only? Why not just synchrosue functions inside async?
+
+Add image inside the doc

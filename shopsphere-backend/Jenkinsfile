@@ -1,0 +1,90 @@
+pipeline {
+    agent any
+
+    environment {
+        REGISTRY = "10.0.3.253:5000"
+        IMAGE_NAME = "ecommerce-backend"
+        IMAGE_TAG = "${BUILD_NUMBER}"
+        COMPOSE_PROJECT = "ecommerce_v10"
+        COMPOSE_PATH = "/etc/docker-compose/ecommerce/docker-compose.yml"
+    }
+
+    stages {
+        stage('Build Docker Image') {
+            steps {
+                sh """
+                    docker build \
+                    --build-arg DATABASE_URL="${DATABASE_URL}" \
+                    --build-arg EMAIL_USER="${EMAIL_USER}" \
+                    --build-arg EMAIL_PASS="${EMAIL_PASS}" \
+                    --build-arg HF_TOKEN="${HF_TOKEN}" \
+                    --build-arg PINECONE_API_KEY="${PINECONE_API_KEY}" \
+                    --build-arg SECRET_KEY="${SECRET_KEY}" \
+                    --build-arg DEBUG="${DEBUG}" \
+                    --build-arg STRIPE_PUBLISHABLE_KEY="${STRIPE_PUBLISHABLE_KEY}" \
+                    --build-arg STRIPE_SECRET_KEY="${STRIPE_SECRET_KEY}" \
+                    --build-arg STRIPE_WEBHOOK_SECRET="${STRIPE_WEBHOOK_SECRET}" \
+                    --build-arg GROQ_API_KEY="${GROQ_API_KEY}" \
+                    --build-arg CLOUDINARY_CLOUD_NAME="${CLOUDINARY_CLOUD_NAME}" \
+                    --build-arg CLOUDINARY_API_KEY="${CLOUDINARY_API_KEY}" \
+                    --build-arg CLOUDINARY_API_SECRET="${CLOUDINARY_API_SECRET}" \
+                    --build-arg REDIS_URL="${REDIS_URL}" \
+                    --build-arg FRONTEND_URL="${FRONTEND_URL}" \
+                    -t ${REGISTRY}/${IMAGE_NAME}:${IMAGE_TAG} .
+                """
+            }
+        }
+
+        stage('Push to Registry') {
+            steps {
+                sh """
+                    docker push ${REGISTRY}/${IMAGE_NAME}:${IMAGE_TAG}
+                """
+            }
+        }
+
+        stage('Deploy and Migration') {
+            steps {
+                sh """
+                    docker image prune -f
+                    docker system prune -f --volumes || true
+                
+                    # 1. Deploy with the new tag
+                    BACKEND_TAG=${IMAGE_TAG} docker compose \
+                        -f ${COMPOSE_PATH} -p ${COMPOSE_PROJECT} \
+                        up -d ${IMAGE_NAME}
+
+                    echo "Waiting 30s for the environment to settle..."
+                    sleep 30
+                    
+                    # 2. Database Migrations (Run inside the fresh container)
+                    docker exec ${IMAGE_NAME} python manage.py migrate --noinput
+
+                    # 3. Static Files (Collect them so Nginx can serve them)
+                    docker exec ${IMAGE_NAME} python manage.py collectstatic --noinput
+
+                    # 4. Verify Status
+                    docker compose -f ${COMPOSE_PATH} -p ${COMPOSE_PROJECT} ps ${IMAGE_NAME}
+                    
+                    # 5. Restart Nginx (Ensures it points to the new container IP)
+                    docker restart nginx || true
+                """
+            }
+        }
+
+        stage('Cleanup Old Images') {
+            steps {
+                sh "docker image prune -f"
+            }
+        }
+    }
+
+    post {
+        success {
+            echo "Backend deployed successfully! Build #${BUILD_NUMBER}"
+        }
+        failure {
+            echo "Backend deployment failed!"
+        }
+    }
+}

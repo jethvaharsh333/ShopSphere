@@ -1,0 +1,119 @@
+{
+    "nav": {
+        "home": "होम",
+        "products": "उत्पाद",
+        "wishlist": "इच्छा सूची",
+        "orders": "मेरे आदेश",
+        "profile": "प्रोफ़ाइल",
+        "cart": "कार्ट",
+        "login": "साइन इन करें",
+        "register": "साइन अप करें",
+        "logout": "लॉग आउट",
+        "addresses": "पते",
+        "notifications": "सूचनाएं",
+        "support": "सहायता"
+    },
+    "auth": {
+        "login": {
+            "title": "साइन इन करें",
+            "subtitle": "अपने खाते तक पहुंचने के लिए अपना ईमेल और पासवर्ड दर्ज करें",
+            "email_label": "ईमेल",
+            "password_label": "पासवर्ड",
+            "submit_button": "साइन इन करें",
+            "loading_button": "साइन इन हो रहा है...",
+            "no_account": "क्या आपका कोई खाता नहीं है?",
+            "sign_up_link": "साइन अप करें"
+        },
+        "register": {
+            "title": "खाता बनाएं",
+            "subtitle": "अपना खाता बनाने के लिए नीचे अपना ईमेल दर्ज करें",
+            "first_name_label": "नाम",
+            "last_name_label": "उपनाम",
+            "email_label": "ईमेल",
+            "password_label": "पासवर्ड",
+            "confirm_password_label": "पासवर्ड की पुष्टि करें",
+            "phone_label": "फ़ोन नंबर",
+            "submit_button": "खाता बनाएं",
+            "loading_button": "खाता बन रहा है...",
+            "existing_account": "क्या आपके पास पहले से एक खाता है?",
+            "sign_in_link": "साइन इन करें"
+        }
+    },
+    "home": {
+        "welcome": "ShopSphere में आपका स्वागत है",
+        "featured_products": "विशेष उत्पाद",
+        "shop_now": "अभी खरीदें",
+        "view_all": "सभी देखें",
+        "handpicked_text": "विशेष रूप से आपके लिए चुने गए उत्पाद",
+        "no_featured": "अभी तक कोई विशेष उत्पाद उपलब्ध नहीं है।",
+        "browse_all": "सभी उत्पाद ब्राउज़ करें"
+    },
+    "common": {
+        "loading": "लोड हो रहा है...",
+        "error": "त्रुटि",
+        "success": "सफलता",
+        "search_placeholder": "उत्पाद खोजें...",
+        "all": "सभी",
+        "add": "जोड़ें",
+        "out_of_stock": "स्टॉक खत्म",
+        "featured": "विशेष",
+        "back": "वापस"
+    },
+    "product": {
+        "not_found": "उत्पाद नहीं मिला",
+        "back_to_products": "उत्पादों पर वापस जाएं",
+        "share_this": "इस उत्पाद को साझा करें",
+        "no_description": "कोई विवरण उपलब्ध नहीं है।",
+        "quantity": "मात्रा",
+        "in_stock": "स्टॉक में",
+        "add_to_cart": "कार्ट में जोड़ें",
+        "reviews": "ग्राहक समीक्षा",
+        "write_review": "समीक्षा लिखें",
+        "rating": "रेटिंग",
+        "review_title": "शीर्षक",
+        "review_summary_placeholder": "आपकी समीक्षा का सारांश",
+        "review_comment": "टिप्पणी",
+        "review_experience_placeholder": "अपना अनुभव साझा करें",
+        "submit_review": "समीक्षा जमा करें",
+        "submitting_review": "जमा किया जा रहा है...",
+        "no_reviews": "अभी तक कोई समीक्षा नहीं। समीक्षा करने वाले पहले व्यक्ति बनें!"
+    },
+    "cart": {
+        "title": "शॉपिंग कार्ट",
+        "empty": "आपकी कार्ट खाली है",
+        "empty_subtitle": "हमारे उत्पाद ब्राउज़ करें और अपनी कार्ट में आइटम जोड़ें।",
+        "continue_shopping": "खरीदारी जारी रखें",
+        "sign_in_view": "अपनी कार्ट देखने के लिए साइन इन करें",
+        "summary": "आर्डर सारांश",
+        "subtotal": "उपयोगकर्ता योग",
+        "shipping": "शिपिंग",
+        "shipping_calculated": "चेकआउट पर गणना की गई",
+        "total": "कुल",
+        "checkout": "चेकआउट"
+    },
+    "listing": {
+        "all_products": "सभी उत्पाद",
+        "featured_products": "विशेष उत्पाद",
+        "results_for": "के लिए परिणाम",
+        "products_found": "उत्पाद मिले",
+        "product_found": "उत्पाद मिला",
+        "sort_by": "क्रमबद्ध करें",
+        "newest": "नवीनतम",
+        "price_low_high": "मूल्य: कम → उच्च",
+        "price_high_low": "मूल्य: उच्च → कम",
+        "name": "नाम",
+        "no_products": "कोई उत्पाद नहीं मिला",
+        "try_adjusting": "अपने फ़िल्टर या खोज क्वेरी को समायोजित करने का प्रयास करें"
+    },
+    "hero": {
+        "title": "गुणवत्ता वाले उत्पाद खोजें",
+        "subtitle": "अपराजेय कीमतों पर प्रीमियम उत्पादों के हमारे क्यूरेटेड संग्रह को ब्राउज़ करें।",
+        "featured_items": "विशेष आइटम"
+    },
+    "footer": {
+        "brand_text": "महान कीमतों पर गुणवत्ता वाले उत्पादों के लिए आपकी वन-स्टॉप शॉप।",
+        "shop": "दुकान",
+        "account": "खाता",
+        "rights_reserved": "सर्वाधिकार सुरक्षित।"
+    }
+}

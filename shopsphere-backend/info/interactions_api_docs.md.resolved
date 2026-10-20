@@ -1,0 +1,156 @@
+# Interactions Module API Documentation
+
+The `interactions` module handles all the ways a user engages with the catalog outside of direct purchasing. This includes managing their shopping cart, their wishlist, and leaving reviews on products after they've bought them.
+
+## Overview of Endpoints
+1. `CRUD /api/interactions/cart/` - Add, removing, and altering quantities of items in the shopping cart.
+2. `DELETE /api/interactions/cart/clear/` - Quickly empty the entire cart.
+3. `CRUD /api/interactions/wishlist/` - Save products to buy later.
+4. `CRUD /api/interactions/reviews/` - Read and write product reviews.
+
+---
+
+## 1. Cart API (`/api/interactions/cart/`)
+
+### Routing ([urls.py](file:///c:/Users/jethv/Downloads/ECommerce_v6/ECommerce/shopsphere-backend/core/urls.py))
+```python
+router.register(r'cart', CartViewSet, basename='cart')
+```
+
+### View ([views.py](file:///c:/Users/jethv/Downloads/ECommerce_v6/ECommerce/shopsphere-backend/apps/users/views.py))
+```python
+class CartViewSet(viewsets.ModelViewSet):
+    parser_classes = [CamelCaseJSONParser, MultiPartParser, FormParser, JSONParser]
+    serializer_class = CartItemSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        # Strict boundary: users can only view their own items
+        return CartItem.objects.filter(user_id=self.request.user)
+
+    def perform_create(self, serializer):
+        product = serializer.validated_data['product_id']
+        user = self.request.user
+        
+        # Merge logic: if item exists, just increase quantity
+        existing_item = CartItem.objects.filter(user_id=user, product_id=product).first()
+        if existing_item:
+            existing_item.quantity += serializer.validated_data.get('quantity', 1)
+            existing_item.save()
+            return 
+        
+        serializer.save(user_id=user)
+
+    @action(detail=False, methods=['delete'])
+    def clear(self, request):
+        self.get_queryset().delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+```
+1. It uses [get_queryset](file:///c:/Users/jethv/Downloads/ECommerce_v6/ECommerce/shopsphere-backend/apps/users/views.py#48-50) to lock down data visibility to the authenticated user.
+2. It overrides [perform_create](file:///c:/Users/jethv/Downloads/ECommerce_v6/ECommerce/shopsphere-backend/apps/interactions/views.py#22-33) to prevent duplicate cart rows. If a user tries to POST a laptop to their cart, and the laptop is already in there, the backend dynamically switches from an `INSERT` to an `UPDATE`, silently incrementing the `quantity` of the existing row.
+3. It uses a custom `@action` called [clear](file:///c:/Users/jethv/Downloads/ECommerce_v6/ECommerce/shopsphere-backend/apps/interactions/views.py#34-38) to allow the frontend to easily erase the entire cart via a single `DELETE /api/interactions/cart/clear/` request without having to iterate through individual item IDs.
+
+### Serializer ([serializers.py](file:///c:/Users/jethv/Downloads/ECommerce_v6/ECommerce/shopsphere-backend/apps/users/serializers.py))
+```python
+class CartItemSerializer(serializers.ModelSerializer):
+    product = ProductSerializer(source='product_id', read_only=True)
+    
+    class Meta:
+        model = CartItem
+        fields = ['cart_item_id', 'product_id', 'quantity', 'added_at', 'product']
+```
+The serializer uses a nested [ProductSerializer](file:///c:/Users/jethv/Downloads/ECommerce_v6/ECommerce/shopsphere-backend/apps/catalog/serializers.py#17-61) labeled [product](file:///c:/Users/jethv/Downloads/ECommerce_v6/ECommerce/shopsphere-backend/apps/catalog/services/embedding_service.py#39-59) that is strictly `read_only`. This allows the API to return the full product image, price, and name inside the cart response, so the frontend shopping cart UI can instantly render the visual items without needing to make secondary sub-requests to the `/api/catalog/` module.
+
+---
+
+## 2. Wishlist API (`/api/interactions/wishlist/`)
+
+### Routing ([urls.py](file:///c:/Users/jethv/Downloads/ECommerce_v6/ECommerce/shopsphere-backend/core/urls.py))
+```python
+router.register(r'wishlist', WishlistViewSet, basename='wishlist')
+```
+
+### View ([views.py](file:///c:/Users/jethv/Downloads/ECommerce_v6/ECommerce/shopsphere-backend/apps/users/views.py))
+```python
+class WishlistViewSet(viewsets.ModelViewSet):
+    serializer_class = WishlistSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        return Wishlist.objects.filter(user_id=self.request.user)
+
+    def perform_create(self, serializer):
+        serializer.save(user_id=self.request.user)
+```
+Similar to the Cart implementation, this forcefully assigns the `user_id` on creation and limits [get_queryset](file:///c:/Users/jethv/Downloads/ECommerce_v6/ECommerce/shopsphere-backend/apps/users/views.py#48-50) to the logged-in user. By database design (`unique_together = ('user_id', 'product_id')`), a user cannot add the same product to their wishlist twice.
+
+### Serializer ([serializers.py](file:///c:/Users/jethv/Downloads/ECommerce_v6/ECommerce/shopsphere-backend/apps/users/serializers.py))
+```python
+class WishlistSerializer(serializers.ModelSerializer):
+    product = ProductSerializer(source='product_id', read_only=True)
+    class Meta:
+        model = Wishlist
+        fields = ['wishlist_id', 'product_id', 'added_at', 'product']
+```
+Like the Cart, this hydrates the [product](file:///c:/Users/jethv/Downloads/ECommerce_v6/ECommerce/shopsphere-backend/apps/catalog/services/embedding_service.py#39-59) property with the full read-only catalog object so the wishlist page has all the visual data it needs instantly.
+
+---
+
+## 3. Product Reviews API (`/api/interactions/reviews/`)
+
+### Routing ([urls.py](file:///c:/Users/jethv/Downloads/ECommerce_v6/ECommerce/shopsphere-backend/core/urls.py))
+```python
+router.register(r'reviews', ProductReviewViewSet, basename='reviews')
+```
+
+### View ([views.py](file:///c:/Users/jethv/Downloads/ECommerce_v6/ECommerce/shopsphere-backend/apps/users/views.py))
+```python
+class ProductReviewViewSet(viewsets.ModelViewSet):
+    serializer_class = ProductReviewSerializer
+    permission_classes = [permissions.IsAuthenticatedOrReadOnly] # Anonymous users can read
+
+    def get_queryset(self):
+        queryset = ProductReview.objects.all()
+        product_id = self.request.query_params.get('product_id')
+        if product_id:
+            # ?product_id=x filters reviews automatically
+            queryset = queryset.filter(product_id=product_id)
+        return queryset
+
+    def perform_create(self, serializer):
+        user = self.request.user
+        product = serializer.validated_data.get('product_id')
+        
+        # Security CHECK 1: Disallow multiple reviews
+        existing_review = ProductReview.objects.filter(user_id=user, product_id=product).first()
+        if existing_review:
+            raise serializers.ValidationError({"product_id": "You have already reviewed..."})
+        
+        # Security CHECK 2: Validate purchase history
+        orders_queryset = Order.objects.filter(user=user, items__product=product, status='delivered')
+        if not orders_queryset.exists():
+            raise serializers.ValidationError({"product_id": "You can only review products you have purchased..."})
+        
+        serializer.save(user_id=user)
+```
+This is the most strictly validated model outside of payments:
+1. Anyone (even unauthenticated users) can read the reviews.
+2. The [get_queryset](file:///c:/Users/jethv/Downloads/ECommerce_v6/ECommerce/shopsphere-backend/apps/users/views.py#48-50) handles URL query parameters so `GET /api/interactions/reviews/?product_id=123` returns just that item's reviews.
+3. The server runs sophisticated business logic in the [perform_create](file:///c:/Users/jethv/Downloads/ECommerce_v6/ECommerce/shopsphere-backend/apps/interactions/views.py#22-33) phase. It explicitly queries the [Order](file:///c:/Users/jethv/Downloads/ECommerce_v6/ECommerce/shopsphere-commerce/src/features/admin/types/index.ts#82-105) table inside the `/api/orders/` module to verify that the user submitting the review 1) actually bought the item, and 2) the order is marked strictly as `delivered`. If they haven't received it yet, they cannot review it.
+
+### Serializer ([serializers.py](file:///c:/Users/jethv/Downloads/ECommerce_v6/ECommerce/shopsphere-backend/apps/users/serializers.py))
+```python
+class ProductReviewSerializer(serializers.ModelSerializer):
+    user_name = serializers.CharField(source='user.first_name', read_only=True)
+
+    class Meta:
+        model = ProductReview
+        fields = ['review_id', 'product_id', 'user_name', 'rating', 'title', 'comment', 'created_at']
+        read_only_fields = ['review_id', 'created_at']
+
+    def validate_rating(self, value):
+        if not (1 <= value <= 5):
+            raise serializers.ValidationError("Rating must be between 1 and 5.")
+        return value
+```
+The serializer safely extracts the basic `user.first_name` so the review page can show who wrote it without exposing the user's private email address. It also ensures the mathematical star rating constraints are honored before hitting the database.

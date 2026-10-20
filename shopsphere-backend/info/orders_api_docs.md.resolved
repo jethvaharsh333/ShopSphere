@@ -1,0 +1,125 @@
+# Orders Module API Documentation
+
+The `orders` module is the financial engine of the backend. It converts cart items into permanent order logs, interfaces with Stripe for live payment processing, and provides webhooks to securely listen for payment confirmations from external servers.
+
+## Overview of Endpoints
+1. `POST /api/orders/` - Checkout endpoint. Converts the active cart into an Order and generates a Stripe Checkout URL.
+2. `GET /api/orders/` - Lists all orders (admin sees all orders, customers see only their own).
+3. `POST /api/orders/webhook/stripe/` - An unsecured endpoint that listens for server-to-server pings from Stripe confirming a successful payment.
+4. `GET /api/orders/payments/` - Admin-only read access to the master ledger of all payments.
+
+---
+
+## 1. Order Creation & Checkout API (`POST /api/orders/`)
+
+### Routing ([urls.py](file:///c:/Users/jethv/Downloads/ECommerce_v6/ECommerce/shopsphere-backend/core/urls.py))
+```python
+router.register(r'', OrderViewSet, basename='orders')
+```
+Provides the root `/api/orders/` routes.
+
+### View ([views.py](file:///c:/Users/jethv/Downloads/ECommerce_v6/ECommerce/shopsphere-backend/apps/users/views.py) - `OrderViewSet.create`)
+```python
+def create(self, request, *args, **kwargs):
+    cart_items = CartItem.objects.filter(user_id=request.user)
+    
+    # Financial Calculations
+    subtotal = sum(item.total_price for item in cart_items)
+    tax_amount = float(subtotal) * 0.08  # 8% Tax
+    total_amount = float(subtotal) + tax_amount
+
+    # Wrap in atomic transaction so if Stripe fails, the database rolls back
+    with transaction.atomic():
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        order = serializer.save(user=request.user, total_amount=total_amount, status='pending', ...)
+
+        # Create child OrderItem snapshot rows
+        order_items = []
+        for item in cart_items:
+            order_items.append(OrderItem(
+                order=order, product=item.product_id, 
+                product_name=item.product_id.name, unit_price=item.product_id.price, 
+                quantity=item.quantity
+            ))
+        OrderItem.objects.bulk_create(order_items) # Insert efficiently
+
+        if payment_method == 'online':
+            # Create Stripe Checkout Session
+            checkout_session = stripe.checkout.Session.create(...)
+            order.stripe_session_id = checkout_session.id
+            order.save()
+            
+            response_data = OrderReadSerializer(order).data
+            response_data['checkout_url'] = checkout_session.url # Send URL to frontend
+
+        return Response(response_data, status=status.HTTP_201_CREATED)
+```
+This is a highly complex monolithic view function:
+1. It ignores any "totals" submitted by the frontend to prevent fraud. Instead, it queries the database for the user's [CartItem](file:///c:/Users/jethv/Downloads/ECommerce_v6/ECommerce/shopsphere-commerce/src/features/admin/types/index.ts#286-293) contents and calculates the total securely on the backend.
+2. It uses `transaction.atomic()` to ensure that if saving the order succeeds but firing the Stripe API fails, it rolls back the entire database change so no ghost orders are left behind.
+3. It takes a "snapshot" of the product's current name and price and caches it in the [OrderItem](file:///c:/Users/jethv/Downloads/ECommerce_v6/ECommerce/shopsphere-commerce/src/features/admin/types/index.ts#107-117) table so that if the parent [Product](file:///c:/Users/jethv/Downloads/ECommerce_v6/ECommerce/shopsphere-backend/apps/catalog/models.py#18-65) is renamed or undergoes a price hike weeks later, historical receipts do not change.
+4. If the payment method is `'online'`, it generates a `checkout_session` using the `stripe` Python module and attaches the URL to the JSON response so the React frontend can redirect the user to Stripe's hosted checkout page.
+
+### Serializer ([serializers.py](file:///c:/Users/jethv/Downloads/ECommerce_v6/ECommerce/shopsphere-backend/apps/users/serializers.py))
+```python
+class OrderCreateSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Order
+        fields = ['shipping_address', 'billing_address', 'payment_method']
+```
+The serializer exclusively accepts three fields during checkout. All other fields (user, status, total, taxes) are forcefully populated by the view to prevent users from manipulating standard payload values.
+
+---
+
+## 2. Orders Retrival API (`GET /api/orders/`)
+
+### View ([views.py](file:///c:/Users/jethv/Downloads/ECommerce_v6/ECommerce/shopsphere-backend/apps/users/views.py) - `OrderViewSet.get_queryset`)
+```python
+def get_queryset(self):
+    user = self.request.user
+    if getattr(user, 'is_admin', False) or getattr(user, 'is_staff', False):
+        return Order.objects.all().order_by('-created_at')
+    return Order.objects.filter(user=user).order_by('-created_at')
+```
+This intercepts standard list queries. If the JWT token belongs to an admin, it dumps the entire database of orders. If it's a standard user, it strictly filters the queryset so they only see their own receipts.
+
+---
+
+## 3. Stripe Webhook API (`POST /api/orders/webhook/stripe/`)
+
+### Routing ([urls.py](file:///c:/Users/jethv/Downloads/ECommerce_v6/ECommerce/shopsphere-backend/core/urls.py))
+```python
+path('webhook/stripe/', StripeWebhookView.as_view({'post':'create'}), name='stripe-webhook')
+```
+
+### View ([views.py](file:///c:/Users/jethv/Downloads/ECommerce_v6/ECommerce/shopsphere-backend/apps/users/views.py))
+```python
+@method_decorator(csrf_exempt, name='dispatch')
+class StripeWebhookView(viewsets.ViewSet):
+    permission_classes = [AllowAny]  # Stripe servers do not have JWT login tokens
+
+    def create(self, request):
+        payload = request.body
+        sig_header = request.META.get('HTTP_STRIPE_SIGNATURE')
+        
+        # Cryptographically verify the request came from Stripe, not a hacker
+        event = stripe.Webhook.construct_event(payload, sig_header, settings.STRIPE_WEBHOOK_SECRET)
+
+        if event['type'] == 'checkout.session.completed':
+            session = event['data']['object']
+            order_id = session.get('metadata', {}).get('order_id')
+            user_id = session.get('metadata', {}).get('user_id')
+
+            order = Order.objects.get(order_id=order_id)
+            order.payment_status = 'paid'
+            order.status = 'confirmed'
+            order.save()
+
+            # Empty Cart now that payment is confirmed
+            CartItem.objects.filter(user_id=user_id).delete()
+```
+Because Stripe redirects the user to their own domain for credit card processing, our backend has to listen for Stripe to "call back" and confirm whether the card went through or declined.
+1. The endpoint is marked `@csrf_exempt` and `AllowAny` because Stripe's backend servers cannot log in to our platform or manage CSRF tokens.
+2. To maintain security, it uses `stripe.Webhook.construct_event` and `STRIPE_WEBHOOK_SECRET` to cryptographically hash and verify that the POST request authentically originated from Stripe.
+3. Once verified, it marks the order `paid` and clears the user's shopping cart.

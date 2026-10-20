@@ -1,0 +1,32 @@
+python3 manage.py runserver 0.0.0.0:8000
+daphne -b 0.0.0.0 -p 8000 core.asgi:application
+
+cd apps
+python ../manage.py startapp catalog
+cd ..
+
+python manage.py check
+
+pip freeze > requirements.txt
+
+rm apps/users/migrations/0*.py
+rm apps/catalog/migrations/0*.py
+
+python3 manage.py makemigrations __
+python3 manage.py migrate
+
+DROP SCHEMA public CASCADE;CREATE SCHEMA public;GRANT ALL ON SCHEMA public TO public;
+
+python3 -m venv venv
+source venv/bin/activate
+venv\Scripts\activate
+pip install -r requirements.txt
+
+ngrok http 8000
+
+# This will run forever, listening to Kafka
+python manage.py run_notification_consumer
+
+react - redux, routes,  clean code, 
+rest cycle, sse, webscokets, ai terminology,, langchain, langgraph,  rag, , pinecon, 
+docker, jenkins, grafana, promethes, loki

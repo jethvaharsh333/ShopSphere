@@ -1,0 +1,119 @@
+{
+    "nav": {
+        "home": "Home",
+        "products": "Products",
+        "wishlist": "Wishlist",
+        "orders": "My Orders",
+        "profile": "Profile",
+        "cart": "Cart",
+        "login": "Sign In",
+        "register": "Sign Up",
+        "logout": "Log out",
+        "addresses": "Addresses",
+        "notifications": "Notifications",
+        "support": "Support"
+    },
+    "auth": {
+        "login": {
+            "title": "Sign in",
+            "subtitle": "Enter your email and password to access your account",
+            "email_label": "Email",
+            "password_label": "Password",
+            "submit_button": "Sign In",
+            "loading_button": "Signing In...",
+            "no_account": "Don't have an account?",
+            "sign_up_link": "Sign up"
+        },
+        "register": {
+            "title": "Create an account",
+            "subtitle": "Enter your email below to create your account",
+            "first_name_label": "First Name",
+            "last_name_label": "Last Name",
+            "email_label": "Email",
+            "password_label": "Password",
+            "confirm_password_label": "Confirm Password",
+            "phone_label": "Phone Number",
+            "submit_button": "Create Account",
+            "loading_button": "Creating Account...",
+            "existing_account": "Already have an account?",
+            "sign_in_link": "Sign in"
+        }
+    },
+    "home": {
+        "welcome": "Welcome to ShopSphere",
+        "featured_products": "Featured Products",
+        "shop_now": "Shop Now",
+        "view_all": "View All",
+        "handpicked_text": "Handpicked products just for you",
+        "no_featured": "No featured products available yet.",
+        "browse_all": "Browse all products"
+    },
+    "common": {
+        "loading": "Loading...",
+        "error": "Error",
+        "success": "Success",
+        "search_placeholder": "Search products...",
+        "all": "All",
+        "add": "Add",
+        "out_of_stock": "Out of Stock",
+        "featured": "Featured",
+        "back": "Back"
+    },
+    "product": {
+        "not_found": "Product not found",
+        "back_to_products": "Back to products",
+        "share_this": "Share this product",
+        "no_description": "No description available.",
+        "quantity": "Quantity",
+        "in_stock": "in stock",
+        "add_to_cart": "Add to Cart",
+        "reviews": "Customer Reviews",
+        "write_review": "Write a Review",
+        "rating": "Rating",
+        "review_title": "Title",
+        "review_summary_placeholder": "Summary of your review",
+        "review_comment": "Comment",
+        "review_experience_placeholder": "Share your experience",
+        "submit_review": "Submit Review",
+        "submitting_review": "Submitting...",
+        "no_reviews": "No reviews yet. Be the first to review!"
+    },
+    "cart": {
+        "title": "Shopping Cart",
+        "empty": "Your cart is empty",
+        "empty_subtitle": "Browse our products and add items to your cart.",
+        "continue_shopping": "Continue Shopping",
+        "sign_in_view": "Sign in to view your cart",
+        "summary": "Order Summary",
+        "subtotal": "Subtotal",
+        "shipping": "Shipping",
+        "shipping_calculated": "Calculated at checkout",
+        "total": "Total",
+        "checkout": "Checkout"
+    },
+    "listing": {
+        "all_products": "All Products",
+        "featured_products": "Featured Products",
+        "results_for": "Results for",
+        "products_found": "products found",
+        "product_found": "product found",
+        "sort_by": "Sort by",
+        "newest": "Newest",
+        "price_low_high": "Price: Low → High",
+        "price_high_low": "Price: High → Low",
+        "name": "Name",
+        "no_products": "No products found",
+        "try_adjusting": "Try adjusting your filters or search query"
+    },
+    "hero": {
+        "title": "Global shopping, local comfort.",
+        "subtitle": "Even if you’re chilling with tribes in the Andamans, we've got you covered.",
+        "featured_items": "Featured Items"
+    },
+    "footer": {
+        "brand_text": "Shop smarter, live better.",
+        "shop": "Shop",
+        "account": "Account",
+        "rights_reserved": "All rights reserved."
+    }
+}

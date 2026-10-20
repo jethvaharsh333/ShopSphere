@@ -1,0 +1,101 @@
+GitHub/Gitea (Source Control)  
+Stores your code. Developers push commits here.
+
+Jenkins (CI/CD Automation Tool)  
+Runs on a server (or your local machine). Jenkins watches your Git repo.
+When code changes, Jenkins executes the steps defined in your Jenkinsfile.
+
+Docker (Containerization)  
+Builds and runs your app as containers. Jenkins uses Docker commands to build images, 
+push them to your registry, and deploy them.
+
+--------------------------------------------------
+
+Daily use case
+docker compose up -d
+
+After dockerfile changes
+docker compose up --build -d
+
+sudo tar -xzf jenkins_backup.tar.gz -C /var/lib/docker/volumes/shopsphere-commerce_jenkins-data/_data
+
+chmod +x backup.sh
+
+./backup.sh
+
+-----------------------------------------------------
+
+-> git push
+
+------------------------------------
+
+
+DOCEKRIZATION AND RUN ALWAYS
+
+# List running containers
+sudo docker ps
+
+# Stop container by ID
+sudo docker stop <container_id>
+
+# Remove container (optional)
+sudo docker rm <container_id>
+
+ngrok http https://10.0.3.253:443 --host-header=rewrite
+docker image prune -a
+docker system df -v
+-------------------
+
+sudo docker run -d \
+  -p 8081:80 \
+  --restart=always \
+  --name ecommerce-frontend \
+  ecommerce-frontend
+
+Breakdown:
+-d → detached mode (runs in background).
+-p 8081:80 → maps host port 8081 → container port 80.
+--restart=always → ensures container restarts automatically whenever Docker starts (after reboot or crash).
+--name ecommerce-frontend → gives the container a fixed name for easy management.
+ecommerce-frontend → the image you built.
+
+You can manage it easily:
+sudo docker stop ecommerce-frontend
+sudo docker start ecommerce-frontend
+sudo docker logs ecommerce-frontend
+----------------------------------------------------------------------------------------------
+
+3 Step -> REGITERY
+
+sudo docker run -d -p 5000:5000 --restart=always --name registry registry:2
+    -> Runs the official Docker registry image.
+    -> Exposes it on port 5000.
+    -> Auto‑starts after reboot.
+
+sudo docker tag ecommerce-frontend 10.0.3.253:5000/ecommerce-frontend:latest
+    -> his creates a new tag pointing to your local registry.
+    -> <registry-host>:<port>/<repository>:<tag>
+    -> Format: 10.0.3.253:5000/ecommerce-frontend:latest.
+    -> Take my local image ecommerce-frontend:latest and give it a new name that points to my registry at 10.0.3.253:5000.
+
+sudo docker push 10.0.3.253:5000/ecommerce-frontend:latest  
+    -> Uploads the image into your private registry.
+    -> Now it’s stored and versioned there.
+
+Verify the image is stored
+curl http://10.0.3.253:5000/v2/_catalog
+    -> You should see {"repositories":["ecommerce-frontend"]}.
+    -> That confirms your registry is working.
+
+------------------------------------------------------------------------------------------------
+
+Run Jenkins on host port 9090:
+    sudo docker run -d --restart=always -p 9090:8080 -p 50000:50000 --name jenkins jenkins/jenkins:lts
+
+http://10.0.3.253:9090
+
+sudo docker exec jenkins cat /var/jenkins_home/secrets/initialAdminPassword
+Password: aad3d1fadd5a46ce877dce8b34e8640b
+
+---------------------------------------------------------------------------- 
+backend

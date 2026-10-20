@@ -1,0 +1,135 @@
+# Catalog Module API Documentation
+
+This document traces the request flow for APIs in the [catalog](file:///c:/Users/jethv/Downloads/ECommerce_v6/ECommerce/shopsphere-backend/apps/customer_support/services/ai_chatbot_service.py#51-85) module. This is one of the largest modules, handling product listings, categorizations, and our AI integrations for both content generation and semantic search recommendations.
+
+## Overview of Endpoints
+The [catalog](file:///c:/Users/jethv/Downloads/ECommerce_v6/ECommerce/shopsphere-backend/apps/customer_support/services/ai_chatbot_service.py#51-85) module provides full CRUD capabilities governed by standard DRF ViewSets:
+1. `CRUD /api/catalog/categories/` - Manage product categories.
+2. `CRUD /api/catalog/attributes/` - Manage custom key-value attributes for products.
+3. `CRUD /api/catalog/products/` - Manage the actual products.
+4. `POST /api/catalog/products/generate_ai_content/` - Admin-only tool to auto-generate product descriptions.
+5. `GET /api/catalog/products/<id>/recommendations/` - AI-powered nearest-neighbor product recommendations.
+
+---
+
+## 1. Categories API (`/api/catalog/categories/`)
+
+### Routing ([urls.py](file:///c:/Users/jethv/Downloads/ECommerce_v6/ECommerce/shopsphere-backend/core/urls.py))
+```python
+router.register(r'categories', CategoryViewSet)
+```
+Generates standard `GET/POST/PUT/PATCH/DELETE` routes.
+
+### View ([views.py](file:///c:/Users/jethv/Downloads/ECommerce_v6/ECommerce/shopsphere-backend/apps/users/views.py))
+```python
+class CategoryViewSet(viewsets.ModelViewSet):
+    queryset = Category.objects.all()
+    serializer_class = CategorySerializer
+    permission_classes = [permissions.IsAuthenticatedOrReadOnly]
+    filter_backends = [filters.SearchFilter]
+    search_fields = ['name']
+```
+Anyone can GET the categories. Only authenticated admins can modify them (note: the global project settings likely enforce that standard users cannot write to `IsAuthenticatedOrReadOnly` routes unless explicitly granted, though `IsAdminUser` is safer for production writes). It also allows basic searching: `GET /api/catalog/categories/?search=electronics`.
+
+### Serializer ([serializers.py](file:///c:/Users/jethv/Downloads/ECommerce_v6/ECommerce/shopsphere-backend/apps/users/serializers.py))
+```python
+class CategorySerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Category
+        fields = ['category_id', 'name', 'parent_id', 'description', 'theme_config']
+```
+A straight-forward model serialization exposing the category configurations and parent hierarchy to support nested menus on the frontend.
+
+---
+
+## 2. Products Core API (`/api/catalog/products/`)
+
+### Routing ([urls.py](file:///c:/Users/jethv/Downloads/ECommerce_v6/ECommerce/shopsphere-backend/core/urls.py))
+```python
+router.register(r'products', ProductViewSet)
+```
+
+### View ([views.py](file:///c:/Users/jethv/Downloads/ECommerce_v6/ECommerce/shopsphere-backend/apps/users/views.py))
+```python
+class ProductViewSet(viewsets.ModelViewSet): 
+    queryset = Product.objects.all()
+    serializer_class = ProductSerializer
+
+    def get_permissions(self):
+        # Admins can edit, everyone else can only view
+        if self.action in ['create', 'update', 'partial_update', 'destroy', 'generate_ai_content']:
+            return [IsAdminUser()]
+        return [IsAuthenticatedOrReadOnly()]
+    
+    # Advanced Filtering
+    filter_backends = [filters.SearchFilter, filters.OrderingFilter, DjangoFilterBackend]
+    filterset_class = ProductFilter
+    search_fields = ['name', 'description'] 
+    ordering_fields = ['price', 'created_at']
+```
+This view uses advanced filtering backends:
+- **SearchFilter**: Allows `?search=laptop` to check the `name` and [description](file:///c:/Users/jethv/Downloads/ECommerce_v6/ECommerce/shopsphere-backend/apps/catalog/services/ai_generator_service.py#44-65) fields.
+- **OrderingFilter**: Allows users to sort via `?ordering=price` (ascending) or `?ordering=-created_at` (descending).
+- **DjangoFilterBackend**: Offloads precise database queries (like `?min_price=100&category=xyz`) to the custom `ProductFilter` class.
+
+### Serializer ([serializers.py](file:///c:/Users/jethv/Downloads/ECommerce_v6/ECommerce/shopsphere-backend/apps/users/serializers.py))
+```python
+class ProductSerializer(serializers.ModelSerializer):
+    attributes = ProductAttributeSerializer(many=True, required=False) # Nested attributes
+    category_name = serializers.CharField(source='category_id.name', read_only=True)
+    attachments = serializers.SerializerMethodField() # Custom method for attachments
+
+    def create(self, validated_data):
+        attributes_data = validated_data.pop('attributes', [])
+        product = Product.objects.create(**validated_data)
+        for attr_data in attributes_data:
+            ProductAttribute.objects.create(product_id=product, **attr_data)
+        return product
+    
+    def get_attachments(self, obj):
+        qs = Attachment.objects.filter(related_type="product", related_id=obj.product_id)
+        return AttachmentSerializer(qs, many=True).data
+```
+The serializer handles complex nested creations. When an admin POSTs a product containing an array of `attributes`, the `.create()` method intercepts it, explicitly creates the parent [Product](file:///c:/Users/jethv/Downloads/ECommerce_v6/ECommerce/shopsphere-backend/apps/catalog/models.py#18-65), and then iterates over the array to insert each child [ProductAttribute](file:///c:/Users/jethv/Downloads/ECommerce_v6/ECommerce/shopsphere-commerce/src/features/admin/types/index.ts#74-80) linked back to the newly created product. It also pulls in image payloads from the global [attachments](file:///c:/Users/jethv/Downloads/ECommerce_v6/ECommerce/shopsphere-backend/apps/catalog/serializers.py#55-61) table utilizing the custom [get_attachments](file:///c:/Users/jethv/Downloads/ECommerce_v6/ECommerce/shopsphere-backend/apps/catalog/serializers.py#55-61) read-only field.
+
+---
+
+## 3. Custom Action: AI Description Generation
+
+### View ([views.py](file:///c:/Users/jethv/Downloads/ECommerce_v6/ECommerce/shopsphere-backend/apps/users/views.py))
+```python
+@action(detail=False, methods=['post'], permission_classes=[IsAdminUser])
+def generate_ai_content(self, request):
+    name = request.data.get('name', '')
+    category = request.data.get('category_name', '')
+    attributes = request.data.get('attributes', [])
+    
+    generator = AIGeneratorService()
+    description = generator.generate_description(name, category, attributes)
+    return Response({"description": description})
+```
+By adding the `@action` decorator to the [ProductViewSet](file:///c:/Users/jethv/Downloads/ECommerce_v6/ECommerce/shopsphere-backend/apps/catalog/views.py#24-85), DRF automatically generates a new endpoint: `POST /api/catalog/products/generate_ai_content/`. 
+This API grabs raw user input, feeds it into our custom LangChain/Groq LLM [AIGeneratorService](file:///c:/Users/jethv/Downloads/ECommerce_v6/ECommerce/shopsphere-backend/apps/catalog/services/ai_generator_service.py#8-65), and returns a dynamically written SEO product description for admins to review before saving a product.
+
+---
+
+## 4. Custom Action: Semantic Search AI Recommendations
+
+### View ([views.py](file:///c:/Users/jethv/Downloads/ECommerce_v6/ECommerce/shopsphere-backend/apps/users/views.py))
+```python
+@action(detail=True, methods=['get'], permission_classes=[permissions.AllowAny])
+def recommendations(self, request, pk=None):
+    product = self.get_object()
+        
+    # Semantic Search leveraging pgvector
+    similar_products = Product.objects.exclude(product_id=product.product_id).filter(
+        embedding__isnull=False
+    ).order_by(
+        CosineDistance('embedding', product.embedding)
+    )[:4]
+    
+    serializer = self.get_serializer(similar_products, many=True)
+    return Response(serializer.data)
+```
+Because `detail=True` is provided to the decorator, DRF mounts this API specifically to individual products: `GET /api/catalog/products/<uuid>/recommendations/`.
+Rather than checking for hardcoded categories to recommend items, this calculates the mathematical **Cosine Distance** between the current product's `pgvector` HuggingFace embedding and every other product in the database. It returns the top 4 closest visual/textual matches.
