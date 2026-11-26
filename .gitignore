@@ -1,0 +1,36 @@
+# Environment variables (Never commit secret credentials)
+.env
+.env.local
+.env.*.local
+*.env
+!.env.example
+
+# Python & Django
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+.venv/
+venv/
+ENV/
+env/
+*.log
+db.sqlite3
+db.sqlite3-journal
+staticfiles/
+media/
+
+# Node & Frontend
+node_modules/
+dist/
+dist-ssr/
+*.local
+
+# Editor & OS files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.swo

@@ -1,6 +1,18 @@
-# shopsphere-backend/.dockerignore
-node_modules
+.venv
 venv
-.git
-*.log
+ENV
+env
 __pycache__
+*.pyc
+*.pyo
+*.pyd
+.git
+.gitignore
+*.log
+staticfiles
+media
+db.sqlite3
+.vscode
+.env
+.env.local
+.env.*.local

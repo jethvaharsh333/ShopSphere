@@ -1,77 +1,49 @@
 services:
-  jenkins:
-    build: ./jenkins
-    container_name: jenkins
-    user: root
-    ports:
-      - "9090:8080"
-      - "50000:50000"
-    volumes:
-      - jenkins_data:/var/jenkins_home # stores your Jenkins configuration, plugins, users, and job history
-      - /var/run/docker.sock:/var/run/docker.sock # bridge that lets the Jenkins docker container talk to your Ubuntu Docker engine
-      # - ./:/var/jenkins_home/workspace/ecommerce
-      # - /home/harshjethva/Downloads/ecommerce_v10:/var/jenkins_home/workspace/ecommerce_v10
-      - /home/harshjethva/Downloads/ecommerce_v10:/etc/docker-compose/ecommerce # Provides a fixed, absolute path for your docker-compose.yml that doesn't change even if you rename your Jenkins job.
-    environment:
-      - DOCKER_HOST=unix:///var/run/docker.sock
-      - JENKINS_OPTS=--prefix=/jenkins
-    restart: always
-    networks:
-      - ecommerce-network
+  # ==========================================================
+  # CORE SERVICES (Started by default with `docker compose up`)
+  # ==========================================================
 
-  registry:
-    image: registry:2
-    container_name: registry
-    ports:
-      - "5000:5000"
-    volumes:
-      - registry_data:/var/lib/registry
-    restart: always
-    networks:
-      - ecommerce-network
+  # (Local Redis service disabled - using online managed Redis via REDIS_URL)
+  # redis:
+  #   image: redis:7-alpine
+  #   container_name: redis
+  #   ports:
+  #     - "${REDIS_PORT:-6379}:6379"
+  #   restart: unless-stopped
+  #   networks:
+  #     - ecommerce-network
 
-  ecommerce-frontend:
-    image: 10.0.3.253:5000/ecommerce-frontend:${FRONTEND_TAG:-latest}
-    build:
-      context: ./shopsphere-frontend
-      dockerfile: Dockerfile
-      args:
-        VITE_API_URL: ${VITE_API_URL}
-        VITE_WS_URL: ${VITE_WS_URL}
-    container_name: ecommerce-frontend
-    env_file:
-      - ./shopsphere-frontend/.env
-    restart: always
-    networks:
-      - ecommerce-network
-    depends_on:
-      - ecommerce-backend
+  # (Local PostgreSQL service disabled - using online managed Neon DB via DATABASE_URL)
+  # postgres:
+  #   image: pgvector/pgvector:pg16
+  #   container_name: postgres
+  #   environment:
+  #     POSTGRES_DB: ${POSTGRES_DB}
+  #     POSTGRES_USER: ${POSTGRES_USER}
+  #     POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+  #   ports:
+  #     - "${POSTGRES_PORT}:5432"
+  #   volumes:
+  #     - postgres_data:/var/lib/postgresql/data
+  #   healthcheck:
+  #     test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+  #     interval: 3s
+  #     timeout: 3s
+  #     retries: 5
+  #   restart: unless-stopped
+  #   networks:
+  #     - ecommerce-network
 
   ecommerce-backend:
-    image: 10.0.3.253:5000/ecommerce-backend:${BACKEND_TAG:-latest}
+    image: ecommerce-backend:latest
     build:
       context: ./shopsphere-backend
       dockerfile: Dockerfile
-      args:
-        DATABASE_URL: ${DATABASE_URL}
-        EMAIL_USER: ${EMAIL_USER}
-        EMAIL_PASS: ${EMAIL_PASS}
-        HF_TOKEN: ${HF_TOKEN}
-        PINECONE_API_KEY: ${PINECONE_API_KEY}
-        SECRET_KEY: ${SECRET_KEY}
-        DEBUG: ${DEBUG}
-        STRIPE_PUBLISHABLE_KEY: ${STRIPE_PUBLISHABLE_KEY}
-        STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY}
-        STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET}
-        GROQ_API_KEY: ${GROQ_API_KEY}
-        CLOUDINARY_CLOUD_NAME: ${CLOUDINARY_CLOUD_NAME}
-        CLOUDINARY_API_KEY: ${CLOUDINARY_API_KEY}
-        CLOUDINARY_API_SECRET: ${CLOUDINARY_API_SECRET}
-        REDIS_URL: ${REDIS_URL}
-        FRONTEND_URL: ${FRONTEND_URL}
     container_name: ecommerce-backend
     env_file:
-      - ./shopsphere-backend/.env
+      - .env
+    ports:
+      - "${BACKEND_PORT}:8000"
     restart: always
     networks:
       - ecommerce-network
@@ -83,12 +55,31 @@ services:
       - "prometheus.port=8000"
       - "prometheus.path=/metrics"
 
+  ecommerce-frontend:
+    image: ecommerce-frontend:latest
+    build:
+      context: ./shopsphere-frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_URL: ${VITE_API_URL}
+        VITE_WS_URL: ${VITE_WS_URL}
+    container_name: ecommerce-frontend
+    ports:
+      - "${FRONTEND_PORT}:80"
+    volumes:
+      - ./nginx/frontend.conf:/etc/nginx/conf.d/default.conf:ro
+    restart: always
+    networks:
+      - ecommerce-network
+    depends_on:
+      - ecommerce-backend
+
   nginx:
     image: nginx:alpine
     container_name: nginx
     ports:
-      - "80:80"
-      - "443:443"
+      - "${NGINX_HTTP_PORT}:80"
+      - "${NGINX_HTTPS_PORT}:443"
     volumes:
       - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
       - ./nginx/certs:/etc/nginx/certs:ro
@@ -98,12 +89,51 @@ services:
     depends_on:
       - ecommerce-frontend
       - ecommerce-backend
-      - jenkins
     restart: always
     networks:
       - ecommerce-network
 
+  # ==========================================================
+  # DEVOPS SERVICES (`docker compose --profile devops up`)
+  # ==========================================================
+
+  jenkins:
+    profiles: ["devops"]
+    build: ./jenkins
+    container_name: jenkins
+    user: root
+    ports:
+      - "9090:8080"
+      - "50000:50000"
+    volumes:
+      - jenkins_data:/var/jenkins_home
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./:/etc/docker-compose/ecommerce
+    environment:
+      - DOCKER_HOST=unix:///var/run/docker.sock
+      - JENKINS_OPTS=--prefix=/jenkins
+    restart: always
+    networks:
+      - ecommerce-network
+
+  registry:
+    profiles: ["devops"]
+    image: registry:2
+    container_name: registry
+    ports:
+      - "5000:5000"
+    volumes:
+      - registry_data:/var/lib/registry
+    restart: always
+    networks:
+      - ecommerce-network
+
+  # ==========================================================
+  # TUNNEL SERVICES (`docker compose --profile tunnel up`)
+  # ==========================================================
+
   ngrok:
+    profiles: ["tunnel"]
     image: ngrok/ngrok:latest
     container_name: ngrok
     restart: unless-stopped
@@ -115,17 +145,12 @@ services:
     networks:
       - ecommerce-network
 
-  # cloudflared:
-  #   image: cloudflare/cloudflared:latest
-  #   container_name: cloudflared
-  #   restart: unless-stopped
-  #   depends_on:
-  #     - nginx
-  #   command: tunnel --no-autoupdate --url https://nginx:443 --no-tls-verify
-  #   networks:
-  #     - ecommerce-network
+  # ==========================================================
+  # MONITORING SERVICES (`docker compose --profile monitoring up`)
+  # ==========================================================
 
   prometheus:
+    profiles: ["monitoring"]
     image: prom/prometheus:latest
     container_name: prometheus
     volumes:
@@ -135,12 +160,13 @@ services:
       - '--config.file=/etc/prometheus/prometheus.yml'
       - '--storage.tsdb.path=/prometheus'
     ports:
-      - "9091:9090"  # Changed from 9090 to avoid conflicts
+      - "9091:9090"
     restart: unless-stopped
     networks:
       - ecommerce-network
 
   grafana:
+    profiles: ["monitoring"]
     image: grafana/grafana:latest
     container_name: grafana
     volumes:
@@ -149,27 +175,13 @@ services:
       - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro 
     environment:
       - GF_SECURITY_ADMIN_USER=admin
-      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_PASSWORD:-admin}
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_PASSWORD}
       - GF_USERS_ALLOW_SIGN_UP=false
-      # Server configuration
-      - GF_SERVER_ROOT_URL=https://uncited-unpreventively-treva.ngrok-free.dev/grafana
       - GF_SERVER_SERVE_FROM_SUB_PATH=true
-      - GF_SERVER_DOMAIN=uncited-unpreventively-treva.ngrok-free.dev
-      - GF_SERVER_ENFORCE_DOMAIN=false
-      # AUTO SIGN-IN (Anonymous Access)
       - GF_AUTH_ANONYMOUS_ENABLED=true
       - GF_AUTH_ANONYMOUS_ORG_NAME=Main Org.
       - GF_AUTH_ANONYMOUS_ORG_ROLE=Viewer
-      - GF_AUTH_ANONYMOUS_HIDE_VERSION=true
-      # Security
       - GF_SECURITY_ALLOW_EMBEDDING=true
-      - GF_SECURITY_COOKIE_SAMESITE=none  
-      - GF_SECURITY_COOKIE_SECURE=true    
-      - GF_LIVE_MAX_CONNECTIONS=0
-      - GF_SECURITY_CSRF_TRUSTED_ORIGINS=uncited-unpreventively-treva.ngrok-free.dev
-      # API settings - ADD THESE LINES
-      # - GF_FEATURE_TOGGLES_ENABLE=publicDashboards
-      # - GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH=
     ports:
       - "3000:3000"
     restart: unless-stopped
@@ -180,6 +192,7 @@ services:
       - loki
 
   loki:
+    profiles: ["monitoring"]
     image: grafana/loki:latest
     container_name: loki
     volumes:
@@ -193,6 +206,7 @@ services:
       - ecommerce-network
 
   promtail:
+    profiles: ["monitoring"]
     image: grafana/promtail:latest
     container_name: promtail
     volumes:
@@ -209,6 +223,7 @@ services:
       - loki
 
   cadvisor:
+    profiles: ["monitoring"]
     image: gcr.io/cadvisor/cadvisor:latest
     container_name: cadvisor
     volumes:
@@ -218,15 +233,14 @@ services:
       - /var/lib/docker/:/var/lib/docker:ro
       - /dev/disk/:/dev/disk:ro
     ports:
-      - "8080:8080"
+      - "8081:8080"
     restart: unless-stopped
     networks:
       - ecommerce-network
     privileged: true
-    devices:
-      - /dev/kmsg
 
   node-exporter:
+    profiles: ["monitoring"]
     image: prom/node-exporter:latest
     container_name: node-exporter
     command:
@@ -240,6 +254,7 @@ services:
       - ecommerce-network
 
   nginx-exporter:
+    profiles: ["monitoring"]
     image: nginx/nginx-prometheus-exporter:latest
     container_name: nginx-exporter
     command:
@@ -252,12 +267,12 @@ services:
     depends_on:
       - nginx
 
-
 volumes:
   jenkins_data:
   registry_data:
   backend_static:
   backend_media:
+  postgres_data:
   prometheus_data:
   grafana_data:
   loki_data:

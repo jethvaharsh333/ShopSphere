@@ -2,8 +2,11 @@ import { handleApiError } from "@/utils/errorHandler";
 import axios from "axios";
 // import { Navigate } from "react-router-dom";
 
+const rawBaseUrl = import.meta.env.VITE_API_URL || "http://localhost:8000/api";
+export const apiBaseUrl = rawBaseUrl.endsWith("/") ? rawBaseUrl.slice(0, -1) : rawBaseUrl;
+
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL, // Ensure your .env has "http://127.0.0.1:8000/api/"
+  baseURL: apiBaseUrl,
   headers: {
     "Content-Type": "application/json",
   },
@@ -43,7 +46,7 @@ export const setupInterceptors = (store: any) => {
           }
 
           const response = await axios.post(
-            `${import.meta.env.VITE_API_URL}/auth/refresh/`,
+            `${apiBaseUrl}/auth/refresh/`,
             { refresh: refreshToken }
           );
 

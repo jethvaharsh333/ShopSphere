@@ -48,8 +48,11 @@ export interface Category {
   categoryId: string;
   name: string;
   parentId?: string;
+  parentName?: string;
   description?: string;
   themeConfig?: Record<string, unknown>;
+  subcategoriesCount?: number;
+  productsCount?: number;
 }
 
 // Product Entity
@@ -61,6 +64,8 @@ export interface Product {
   quantity: number;
   categoryId?: string;
   categoryName?: string;
+  parentCategoryId?: string;
+  parentCategoryName?: string;
   isActive: boolean;
   isFeatured: boolean;
   attachments?: Attachment[];

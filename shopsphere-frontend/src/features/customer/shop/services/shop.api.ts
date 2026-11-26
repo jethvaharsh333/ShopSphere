@@ -24,7 +24,7 @@ export const shopApi = {
     // if (params?._sort) queryParams.set('_sort', params._sort);
     // if (params?._order) queryParams.set('_order', params._order);
 
-    const { data } = await api.get<Product[]>(`/catalog/products?${queryParams.toString()}`);
+    const { data } = await api.get<Product[]>(`/catalog/products/?${queryParams.toString()}`);
 
     // Client-side sorting
     if (params?._sort) {
@@ -52,7 +52,7 @@ export const shopApi = {
     // Optimization: If id starts with 'p-', it's likely a productId, not the primary key 'id'
     // So we skip the direct lookup to avoid 404 errors in the console
     if (id.startsWith('p-')) {
-      const { data } = await api.get<Product[]>(`/catalog/products?productId=${id}`);
+      const { data } = await api.get<Product[]>(`/catalog/products/?productId=${id}`);
       if (data && data.length > 0) return data[0];
       // If not found by productId, it might still be a primary key (unlikely but possible), 
       // but for now let's assume p- means productId. 
@@ -62,11 +62,11 @@ export const shopApi = {
 
     // Try fetching by 'id' (primary key)
     try {
-      const { data } = await api.get<Product>(`/catalog/products/${id}`);
+      const { data } = await api.get<Product>(`/catalog/products/${id}/`);
       return data;
     } catch (e) {
       // Fallback: Query by productId field since json-server uses 'id' as primary key
-      const { data } = await api.get<Product[]>(`/catalog/products?productId=${id}`);
+      const { data } = await api.get<Product[]>(`/catalog/products/?productId=${id}`);
       if (data && data.length > 0) return data[0];
       throw new Error('Product not found');
     }

@@ -17,11 +17,17 @@ from datetime import timedelta
 from dotenv import load_dotenv
 import dj_database_url
 
-load_dotenv()
-
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, os.path.join(BASE_DIR, 'apps'))
+
+# Load .env: check local directory first, then fallback to root repository directory
+for env_file in [BASE_DIR / '.env', BASE_DIR.parent / '.env']:
+    if env_file.exists():
+        load_dotenv(env_file)
+        break
+else:
+    load_dotenv()
 
 # Cloudinary Configuration
 CLOUDINARY_STORAGE = {
@@ -30,10 +36,15 @@ CLOUDINARY_STORAGE = {
     'API_SECRET': os.getenv('CLOUDINARY_API_SECRET', 'your_api_secret'),
 }
 
-# Tell Django to use Cloudinary for all media (uploaded) files
+# Tell Django to use Cloudinary for all media files if credentials exist; otherwise fallback to FileSystemStorage
+if os.getenv('CLOUDINARY_CLOUD_NAME') and os.getenv('CLOUDINARY_API_KEY') and os.getenv('CLOUDINARY_API_SECRET'):
+    DEFAULT_FILE_STORAGE = "cloudinary_storage.storage.MediaCloudinaryStorage"
+else:
+    DEFAULT_FILE_STORAGE = "django.core.files.storage.FileSystemStorage"
+
 STORAGES = {
     "default": {
-        "BACKEND": "cloudinary_storage.storage.MediaCloudinaryStorage",
+        "BACKEND": DEFAULT_FILE_STORAGE,
     },
     "staticfiles": {
         "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage",
@@ -44,8 +55,8 @@ STORAGES = {
 # See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = os.getenv('SECRET_KEY','django-insecure-build-key-only')
-DEBUG = os.getenv('DEBUG') == 'True'
+SECRET_KEY = os.getenv('SECRET_KEY', 'django-insecure-build-key-only')
+DEBUG = os.getenv('DEBUG', 'True').lower() in ('true', '1', 't')
 
 # STRIPE SETTINGS
 STRIPE_PUBLIC_KEY = os.getenv('STRIPE_PUBLISHABLE_KEY')
@@ -53,27 +64,38 @@ STRIPE_SECRET_KEY = os.getenv('STRIPE_SECRET_KEY')
 STRIPE_WEBHOOK_SECRET = os.getenv('STRIPE_WEBHOOK_SECRET')
 FRONTEND_URL = os.getenv('FRONTEND_URL')
 
-# ALLOWED HOSTS - Updated for ngrok
-ALLOWED_HOSTS = [
-    '*',
-    '.ngrok-free.app',
-    '.ngrok.io',
-    'uncited-unpreventively-treva.ngrok-free.dev',
-    'localhost',
-    '127.0.0.1',
-    '10.0.3.253',
-    '192.168.29.17',
-    '192.168.190.217',
-    '192.168.81.46',
-]
+# ALLOWED HOSTS - Dynamic from ENV or defaults to all hosts for local/generic access
+allowed_hosts_env = os.getenv('ALLOWED_HOSTS')
+if allowed_hosts_env:
+    ALLOWED_HOSTS = [h.strip() for h in allowed_hosts_env.split(',') if h.strip()]
+else:
+    ALLOWED_HOSTS = ['*']
 
-# CSRF TRUSTED ORIGINS - IMPORTANT for ngrok!
-CSRF_TRUSTED_ORIGINS = [
-    'https://uncited-unpreventively-treva.ngrok-free.dev',
-    'https://10.0.3.253',
+# CSRF TRUSTED ORIGINS - Dynamic from ENV + default standard dev ports
+csrf_trusted_env = os.getenv('CSRF_TRUSTED_ORIGINS')
+if csrf_trusted_env:
+    CSRF_TRUSTED_ORIGINS = [origin.strip() for origin in csrf_trusted_env.split(',') if origin.strip()]
+else:
+    CSRF_TRUSTED_ORIGINS = []
+
+default_csrf_origins = [
+    'http://localhost',
+    'https://localhost',
+    'http://localhost:80',
     'http://localhost:3000',
+    'http://127.0.0.1:3000',
     'http://localhost:8080',
+    'http://127.0.0.1:8080',
+    'http://localhost:5173',
+    'http://127.0.0.1:5173',
+    'http://localhost:8000',
+    'http://127.0.0.1:8000',
+    'http://127.0.0.1',
+    'https://127.0.0.1',
 ]
+for origin in default_csrf_origins:
+    if origin not in CSRF_TRUSTED_ORIGINS:
+        CSRF_TRUSTED_ORIGINS.append(origin)
 
 # Security settings for reverse proxy (ngrok/nginx)
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
@@ -151,21 +173,50 @@ ASGI_APPLICATION = 'core.asgi.application'
 # WSGI_APPLICATION = 'core.wsgi.application'
 
 # Redis/Channels Configuration
-raw_redis_url = os.getenv('REDIS_URL', 'redis://localhost:6379')
-clean_redis_url = raw_redis_url.strip().strip("'").strip('"')
-CHANNEL_LAYERS = {    
-    'default': {        
-        'BACKEND': 'channels_redis.core.RedisChannelLayer',        
-        'CONFIG': {            
-            "hosts": [clean_redis_url],         
-        },    
-    },
-}
+redis_url_env = os.getenv('REDIS_URL')
+if redis_url_env and redis_url_env.strip():
+    clean_redis_url = redis_url_env.strip().strip("'").strip('"')
+    # Defensive: Managed Redis providers (e.g. Upstash) require TLS (rediss://). Auto-upgrade if scheme is plain redis://
+    if 'upstash.io' in clean_redis_url and clean_redis_url.startswith('redis://'):
+        clean_redis_url = 'rediss://' + clean_redis_url[len('redis://'):]
 
-# Database
+    CHANNEL_LAYERS = {
+        'default': {
+            'BACKEND': 'channels_redis.core.RedisChannelLayer',
+            'CONFIG': {
+                "hosts": [clean_redis_url],
+            },
+        },
+    }
+    CACHES = {
+        'default': {
+            'BACKEND': 'django.core.cache.backends.redis.RedisCache',
+            'LOCATION': clean_redis_url,
+        }
+    }
+else:
+    clean_redis_url = None
+    CHANNEL_LAYERS = {
+        'default': {
+            'BACKEND': 'channels.layers.InMemoryChannelLayer',
+        },
+    }
+    CACHES = {
+        'default': {
+            'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+        }
+    }
+
+# Database - Auto-fallback to local SQLite if DATABASE_URL is not set or empty
+sqlite_db_path = BASE_DIR / 'db.sqlite3'
+default_db_url = f"sqlite:///{sqlite_db_path.as_posix()}"
+database_url = os.getenv('DATABASE_URL')
+if not database_url or not database_url.strip():
+    database_url = default_db_url
+
 DATABASES = {
     'default': dj_database_url.config(
-        default=os.getenv('DATABASE_URL'),
+        default=database_url,
         conn_max_age=0
     )
 }
@@ -198,8 +249,9 @@ USE_TZ = True
 KAFKA_BOOTSTRAP_SERVERS = ['localhost:9092']
 
 # Celery
-CELERY_BROKER_URL = 'redis://localhost:6379/0'
-CELERY_RESULT_BACKEND = 'redis://localhost:6379/0'
+celery_default_broker = clean_redis_url if clean_redis_url else 'redis://localhost:6379/0'
+CELERY_BROKER_URL = celery_default_broker
+CELERY_RESULT_BACKEND = celery_default_broker
 CELERY_ACCEPT_CONTENT = ['application/json']
 CELERY_TASK_SERIALIZER = 'json'
 CELERY_RESULT_SERIALIZER = 'json'
@@ -256,23 +308,37 @@ SIMPLE_JWT = {
     'USER_ID_FIELD': 'user_id',
 }
 
-# CORS Settings - FIXED (removed trailing slash!)
-CORS_ALLOWED_ORIGINS = [
-    "http://localhost:3000",
-    "http://127.0.0.1:3000",
-    "http://localhost:8080",
-    "http://127.0.0.1:8080",
-    "http://10.0.3.253:8080",
-    "https://10.0.3.253",
-    "http://192.168.1.45:8080",
-    "http://192.168.29.17:8080",
-    "http://192.168.190.217:8000",
-    "http://192.168.81.46:8000",
-    "https://uncited-unpreventively-treva.ngrok-free.dev",  # ← NO trailing slash!
-]
+# CORS Settings
+cors_origins_env = os.getenv('CORS_ALLOWED_ORIGINS')
+if cors_origins_env and cors_origins_env.strip() != '*':
+    CORS_ALLOWED_ORIGINS = [origin.strip() for origin in cors_origins_env.split(',') if origin.strip()]
+else:
+    CORS_ALLOWED_ORIGINS = []
 
-# For development only - comment out CORS_ALLOWED_ORIGINS above if using this
-# CORS_ALLOW_ALL_ORIGINS = True
+default_dev_origins = [
+    "http://localhost",
+    "http://localhost:80",
+    "http://localhost:8080",
+    "http://localhost:3000",
+    "http://localhost:5173",
+    "http://localhost:8000",
+    "http://127.0.0.1",
+    "http://127.0.0.1:80",
+    "http://127.0.0.1:8080",
+    "http://127.0.0.1:3000",
+    "http://127.0.0.1:5173",
+    "http://127.0.0.1:8000",
+    "https://localhost",
+    "https://127.0.0.1",
+]
+for origin in default_dev_origins:
+    if origin not in CORS_ALLOWED_ORIGINS:
+        CORS_ALLOWED_ORIGINS.append(origin)
+
+if DEBUG or (cors_origins_env and cors_origins_env.strip() == '*'):
+    CORS_ALLOW_ALL_ORIGINS = True
+else:
+    CORS_ALLOW_ALL_ORIGINS = False
 
 # Additional CORS settings
 CORS_ALLOW_CREDENTIALS = True

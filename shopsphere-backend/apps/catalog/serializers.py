@@ -4,9 +4,16 @@ from apps.attachments.models import Attachment
 from apps.attachments.serializers import AttachmentSerializer
 
 class CategorySerializer(serializers.ModelSerializer):
+    parent_name = serializers.CharField(source='parent_id.name', read_only=True, default=None)
+    subcategories_count = serializers.IntegerField(source='subcategories.count', read_only=True)
+    products_count = serializers.IntegerField(source='products.count', read_only=True)
+
     class Meta:
         model = Category
-        fields = ['category_id', 'name', 'parent_id', 'description', 'theme_config']
+        fields = [
+            'category_id', 'name', 'parent_id', 'parent_name', 
+            'description', 'theme_config', 'subcategories_count', 'products_count'
+        ]
 
 class ProductAttributeSerializer(serializers.ModelSerializer):
     class Meta:
@@ -17,6 +24,8 @@ class ProductAttributeSerializer(serializers.ModelSerializer):
 class ProductSerializer(serializers.ModelSerializer):
     attributes = ProductAttributeSerializer(many=True, required=False)
     category_name = serializers.CharField(source='category_id.name', read_only=True)
+    parent_category_id = serializers.UUIDField(source='category_id.parent_id.category_id', read_only=True, default=None)
+    parent_category_name = serializers.CharField(source='category_id.parent_id.name', read_only=True, default=None)
     attachments = serializers.SerializerMethodField()
 
     class Meta:
@@ -24,6 +33,7 @@ class ProductSerializer(serializers.ModelSerializer):
         fields = [
             'product_id', 'name', 'description', 'price', 
             'quantity', 'category_id', 'category_name', 
+            'parent_category_id', 'parent_category_name',
             'is_active', 'is_featured', 'attributes',
             'attachments', 'created_at', 'updated_at'
         ]

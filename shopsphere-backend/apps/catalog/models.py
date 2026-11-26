@@ -1,5 +1,6 @@
-from django.db import models
+import os
 import uuid
+from django.db import models
 from pgvector.django import VectorField
 
 class Category(models.Model):
@@ -40,25 +41,27 @@ class Product(models.Model):
         is_new = self._state.adding
         if is_new:
             super().save(*args, **kwargs)
+            kwargs.pop('force_insert', None)
 
+        # Auto-generate CPU embedding if enabled and dependencies are available
         try:
-            from apps.catalog.services.embedding_service import EmbeddingService
-            embedder = EmbeddingService()
-            
-            # Construct the rich text string
-            text_to_embed = embedder.generate_product_embedding_text(self)
-            
-            # Generate the embedding
-            embedding = embedder.generate_embedding(text_to_embed)
-            if embedding:
-                self.embedding = embedding
-                
+            if os.getenv("DISABLE_EMBEDDINGS") != "1":
+                import importlib.util
+                if importlib.util.find_spec("sentence_transformers") is not None:
+                    from apps.catalog.services.embedding_service import EmbeddingService
+                    embedder = EmbeddingService()
+                    text_to_embed = embedder.generate_product_embedding_text(self)
+                    embedding = embedder.generate_embedding(text_to_embed)
+                    if embedding:
+                        self.embedding = embedding
         except Exception as e:
-            # We don't want a failed embedding to crash the whole product save
             import logging
-            logging.getLogger(__name__).error(f"Failed to auto-generate embedding on save for {self.name}: {e}")
+            logging.getLogger(__name__).debug(f"Skipping embedding for {self.name}: {e}")
 
-        super().save(*args, **kwargs)
+        if not is_new:
+            super().save(*args, **kwargs)
+        elif self.embedding is not None:
+            super().save(update_fields=['embedding'])
 
     def __str__(self):
         return self.name

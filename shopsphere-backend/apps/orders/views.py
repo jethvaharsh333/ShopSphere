@@ -109,7 +109,6 @@ class OrderViewSet(viewsets.ModelViewSet):
 
                 if payment_method == 'online':
                     checkout_session = stripe.checkout.Session.create(
-                        payment_method_types=['card'],
                         line_items=stripe_line_items,
                         mode='payment',
                         billing_address_collection='required',

@@ -1,13 +1,26 @@
 import logging
 import os
 import json
-import fitz
-import docx
 import csv
 import io
 import base64
-from odf import text, teletype
-from odf.opendocument import load
+
+try:
+    import fitz
+except Exception:
+    fitz = None
+
+try:
+    import docx
+except Exception:
+    docx = None
+
+try:
+    from odf import text, teletype
+    from odf.opendocument import load
+except Exception:
+    text, teletype, load = None, None, None
+
 from groq import Groq
 from asgiref.sync import sync_to_async
 from rest_framework import viewsets, status

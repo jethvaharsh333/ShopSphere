@@ -33,6 +33,11 @@ class AttachmentSerializer(serializers.ModelSerializer):
         ]
     
     def get_url(self, obj):
+        if obj.url:
+            return obj.url
         if obj.file:
-            return obj.file.url
+            try:
+                return obj.file.url
+            except Exception:
+                pass
         return None

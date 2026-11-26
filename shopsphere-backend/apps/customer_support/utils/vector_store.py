@@ -1,7 +1,10 @@
 import os
 import logging
 from pinecone import Pinecone, ServerlessSpec
-from sentence_transformers import SentenceTransformer
+try:
+    from sentence_transformers import SentenceTransformer
+except Exception:
+    SentenceTransformer = None
 
 logger = logging.getLogger(__name__)
 
@@ -36,11 +39,12 @@ except Exception as e:
 
 # Embedding Model Initialization (Multi-QA for better RAG)
 try:
-    embedding_model = SentenceTransformer(
-        "sentence-transformers/multi-qa-MiniLM-L6-cos-v1",
-        token=HF_TOKEN
-    )
-    logger.info("SentenceTransformer model loaded successfully.")
+    if SentenceTransformer:
+        embedding_model = SentenceTransformer(
+            "sentence-transformers/multi-qa-MiniLM-L6-cos-v1",
+            token=HF_TOKEN
+        )
+        logger.info("SentenceTransformer model loaded successfully.")
 except Exception as e:
     logger.error(f"Failed to load SentenceTransformer: {e}")
 

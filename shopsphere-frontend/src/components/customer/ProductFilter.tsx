@@ -105,9 +105,23 @@ export function ProductFilter({ onApply, initialFilters, categories }: ProductFi
                             </SelectTrigger>
                             <SelectContent>
                                 <SelectItem value="all">All Categories</SelectItem>
-                                {categories.map((c) => (
-                                    <SelectItem key={c.categoryId} value={c.categoryId}>{c.name}</SelectItem>
-                                ))}
+                                {categories
+                                    .filter((c) => !c.parentId)
+                                    .map((parent) => {
+                                        const subs = categories.filter((c) => c.parentId === parent.categoryId);
+                                        return (
+                                            <div key={parent.categoryId}>
+                                                <SelectItem value={parent.categoryId} className="font-medium text-foreground">
+                                                    {parent.name} (All)
+                                                </SelectItem>
+                                                {subs.map((sub) => (
+                                                    <SelectItem key={sub.categoryId} value={sub.categoryId} className="pl-6 text-muted-foreground">
+                                                        ↳ {sub.name}
+                                                    </SelectItem>
+                                                ))}
+                                            </div>
+                                        );
+                                    })}
                             </SelectContent>
                         </Select>
                     </div>
