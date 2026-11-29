@@ -1,17 +1,20 @@
 import { createSlice } from '@reduxjs/toolkit';
 import type { Product, Category, Banner, OperationState } from '@/features/admin/types';
 import { fetchShopProducts, fetchShopProductById, fetchShopCategories, fetchActiveBanners } from './shop.thunks';
+import type { PaginatedProducts } from './services/shop.api';
 
 interface ShopState {
-  products: OperationState<Product[]>;
+  products: OperationState<PaginatedProducts>;
   selectedProduct: OperationState<Product | null>;
   categories: OperationState<Category[]>;
   banners: OperationState<Banner[]>;
   compareList: string[]; // product IDs
 }
 
+const emptyProducts: PaginatedProducts = { results: [], count: 0, next: null, previous: null };
+
 const initialState: ShopState = {
-  products: { loading: false, error: null, data: [] },
+  products: { loading: false, error: null, data: emptyProducts },
   selectedProduct: { loading: false, error: null, data: null },
   categories: { loading: false, error: null, data: [] },
   banners: { loading: false, error: null, data: [] },

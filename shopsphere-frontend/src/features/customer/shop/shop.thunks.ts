@@ -1,9 +1,9 @@
 import { createAsyncThunk } from '@reduxjs/toolkit';
-import { shopApi } from './services/shop.api';
+import { shopApi, type PaginatedProducts } from './services/shop.api';
 import type { Product, Category, Banner } from '@/features/admin/types';
 
-export const fetchShopProducts = createAsyncThunk<Product[], {
-  categoryId?: string; search?: string; isFeatured?: boolean; _sort?: string; _order?: string;
+export const fetchShopProducts = createAsyncThunk<PaginatedProducts, {
+  categoryId?: string; search?: string; isFeatured?: boolean; minPrice?: number; maxPrice?: number; rating?: number; page?: number; pageSize?: number; _sort?: string; _order?: string;
 } | undefined>(
   'shop/fetchProducts',
   async (params, { rejectWithValue }) => {

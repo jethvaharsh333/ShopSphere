@@ -1,6 +1,13 @@
 import api from '@/lib/axios';
 import type { Product, Category, Banner } from '@/features/admin/types';
 
+export interface PaginatedProducts {
+  results: Product[];
+  count: number;
+  next: string | null;
+  previous: string | null;
+}
+
 export const shopApi = {
   getProducts: async (params?: {
     categoryId?: string;
@@ -9,9 +16,11 @@ export const shopApi = {
     minPrice?: number;
     maxPrice?: number;
     rating?: number;
+    page?: number;
+    pageSize?: number;
     _sort?: string;
     _order?: string;
-  }): Promise<Product[]> => {
+  }): Promise<PaginatedProducts> => {
     const queryParams = new URLSearchParams();
     queryParams.set('is_active', 'true');
     if (params?.categoryId) queryParams.set('category', params.categoryId);
@@ -19,32 +28,26 @@ export const shopApi = {
     if (params?.isFeatured) queryParams.set('is_featured', 'true');
     if (params?.minPrice !== undefined) queryParams.set('min_price', params.minPrice.toString());
     if (params?.maxPrice !== undefined) queryParams.set('max_price', params.maxPrice.toString());
-    // if (params?.rating !== undefined) queryParams.set('rating_gte', params.rating.toString());
-    // Remove server-side sorting to avoid json-server issues with filtering
-    // if (params?._sort) queryParams.set('_sort', params._sort);
-    // if (params?._order) queryParams.set('_order', params._order);
+    if (params?.page) queryParams.set('page', params.page.toString());
+    if (params?.pageSize) queryParams.set('page_size', params.pageSize.toString());
 
-    const { data } = await api.get<Product[]>(`/catalog/products/?${queryParams.toString()}`);
-
-    // Client-side sorting
     if (params?._sort) {
-      const sortField = params._sort;
-      const sortOrder = params._order === 'desc' ? -1 : 1;
-
-      return data.sort((a, b) => {
-        const valA = a[sortField as keyof Product];
-        const valB = b[sortField as keyof Product];
-
-        if (typeof valA === 'string' && typeof valB === 'string') {
-          return valA.localeCompare(valB) * sortOrder;
-        }
-        if (typeof valA === 'number' && typeof valB === 'number') {
-          return (valA - valB) * sortOrder;
-        }
-        return 0;
-      });
+      const sortMap: Record<string, string> = {
+        price: 'price',
+        createdAt: 'created_at',
+        name: 'name',
+      };
+      const sortField = sortMap[params._sort] || params._sort;
+      const ordering = params._order === 'desc' ? `-${sortField}` : sortField;
+      queryParams.set('ordering', ordering);
     }
 
+    const { data } = await api.get<Product[] | PaginatedProducts>(`/catalog/products/?${queryParams.toString()}`);
+
+    // Backward compat: if backend returns plain array
+    if (Array.isArray(data)) {
+      return { results: data, count: data.length, next: null, previous: null };
+    }
     return data;
   },
 

@@ -6,8 +6,15 @@ export const useShop = () => {
   const dispatch = useAppDispatch();
   const state = useAppSelector((s) => s.shop);
 
+  const productsData = state?.products?.data;
+  const products = productsData?.results ?? (Array.isArray(productsData) ? productsData : []);
+  const productsCount = productsData && !Array.isArray(productsData) ? productsData.count : products.length;
+
   return {
-    products: state?.products?.data ?? [],
+    products,
+    productsCount,
+    productsNext: productsData && !Array.isArray(productsData) ? productsData.next : null,
+    productsPrevious: productsData && !Array.isArray(productsData) ? productsData.previous : null,
     loadingProducts: state?.products?.loading ?? false,
     errorProducts: state?.products?.error ?? null,
 
@@ -31,6 +38,8 @@ export const useShop = () => {
       minPrice?: number;
       maxPrice?: number;
       rating?: number;
+      page?: number;
+      pageSize?: number;
       _sort?: string;
       _order?: string
     }) =>

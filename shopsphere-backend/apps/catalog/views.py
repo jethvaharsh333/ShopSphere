@@ -1,6 +1,7 @@
 from rest_framework.permissions import IsAuthenticatedOrReadOnly
 from rest_framework.views import APIView
 from rest_framework import viewsets, permissions, filters
+from rest_framework.pagination import PageNumberPagination
 from django_filters.rest_framework import DjangoFilterBackend
 from .models import Category, Product, ProductAttribute
 from apps.common.permissions import IsAdminUser
@@ -31,9 +32,22 @@ from rest_framework.response import Response
 from apps.catalog.services.ai_generator_service import AIGeneratorService
 from apps.attachments.models import Attachment
 
+class ProductPagination(PageNumberPagination):
+    page_size = 12
+    page_size_query_param = "page_size"
+    max_page_size = 60
+
+
 class ProductViewSet(viewsets.ModelViewSet):
     queryset = Product.objects.all()
     serializer_class = ProductSerializer
+    pagination_class = ProductPagination
+
+    def paginate_queryset(self, queryset):
+        # Paginate only when page param is present to preserve backward compat.
+        if "page" not in self.request.query_params:
+            return None
+        return super().paginate_queryset(queryset)
 
     def get_queryset(self):
         return Product.objects.select_related(
@@ -75,7 +89,7 @@ class ProductViewSet(viewsets.ModelViewSet):
     filter_backends = [filters.SearchFilter, filters.OrderingFilter, DjangoFilterBackend]
     filterset_class = ProductFilter
     search_fields = ['name', 'description'] 
-    ordering_fields = ['price', 'created_at'] # User adds ?ordering= to the URL => GET /api/catalog/products/?ordering=price,created_at
+    ordering_fields = ['price', 'created_at', 'name'] # User adds ?ordering= to the URL => GET /api/catalog/products/?ordering=price,created_at
 
     @action(detail=False, methods=['post'], permission_classes=[IsAdminUser])
     def generate_ai_content(self, request):

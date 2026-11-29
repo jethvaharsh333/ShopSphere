@@ -140,6 +140,15 @@ python manage.py reset_db --yes --mode catalog
 python manage.py keep_warm
 ```
 
+## Admin access
+
+If you want to access the admin dashboard, use:
+
+- **Email**: `admin@gmail.com`
+- **Password**: `Admin@123`
+
+> Create this user first if it doesn't exist: `python manage.py createsuperuser` (or create via Django shell/admin). Change these credentials in production.
+
 ## Notes
 
 - **Migrations**: explicit is preferred. Run `migrate --noinput` as a release/one-off step on deploy.
