@@ -10,6 +10,8 @@ from .serializers import (
 )
 from .filters import ProductFilter
 
+from django.db.models import Count, Prefetch
+
 class CategoryViewSet(viewsets.ModelViewSet):
     queryset = Category.objects.all()
     serializer_class = CategorySerializer
@@ -17,15 +19,52 @@ class CategoryViewSet(viewsets.ModelViewSet):
     filter_backends = [filters.SearchFilter]
     search_fields = ['name']
 
+    def get_queryset(self):
+        return Category.objects.select_related("parent_id").annotate(
+            subcategories_count=Count("subcategories", distinct=True),
+            products_count=Count("products", distinct=True),
+        )
+
 from pgvector.django import CosineDistance
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from apps.catalog.services.ai_generator_service import AIGeneratorService
+from apps.attachments.models import Attachment
 
-class ProductViewSet(viewsets.ModelViewSet): 
-    queryset = Product.objects.all() # This runs: SELECT * FROM products;
-    serializer_class = ProductSerializer # Use this to format response
-    # The magic happens because we inherited from ModelViewSet
+class ProductViewSet(viewsets.ModelViewSet):
+    queryset = Product.objects.all()
+    serializer_class = ProductSerializer
+
+    def get_queryset(self):
+        return Product.objects.select_related(
+            "category_id__parent_id"
+        ).prefetch_related("attributes")
+
+    def get_serializer_context(self):
+        context = super().get_serializer_context()
+        # Batch-prefetch attachments for serialized products to avoid N+1.
+        products = getattr(self, "_attachments_products", None)
+        if products is not None:
+            product_ids = [str(p.product_id) for p in products]
+            attachments = Attachment.objects.filter(
+                related_type="product", related_id__in=product_ids
+            ).order_by("display_order", "created_at")
+            attachments_map = {}
+            for att in attachments:
+                attachments_map.setdefault(str(att.related_id), []).append(att)
+            context["product_attachments_map"] = attachments_map
+        return context
+
+    def get_serializer(self, *args, **kwargs):
+        instance = args[0] if args else kwargs.get("instance")
+        products = []
+        if instance is not None:
+            if isinstance(instance, Product):
+                products = [instance]
+            elif hasattr(instance, "__iter__") and not isinstance(instance, (dict, str, bytes)):
+                products = [p for p in instance if isinstance(p, Product)]
+        self._attachments_products = products
+        return super().get_serializer(*args, **kwargs)
 
     def get_permissions(self):
         # Check who can do what

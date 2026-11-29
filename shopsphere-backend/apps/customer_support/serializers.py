@@ -29,7 +29,11 @@ class ChatRoomSerializer(serializers.ModelSerializer):
         return f"{obj.customer.first_name or ''} {obj.customer.last_name or ''}".strip()
 
     def get_last_message(self, obj):
-        msg = obj.messages.last()
+        prefetched = getattr(obj, "prefetched_messages", None)
+        if prefetched is not None:
+            msg = prefetched[0] if prefetched else None
+        else:
+            msg = obj.messages.select_related("sender").last()
         if msg:
             return MessageSerializer(msg).data
         return None

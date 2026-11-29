@@ -6,6 +6,7 @@ from .serializers import CartItemSerializer, WishlistSerializer, ProductReviewSe
 from apps.orders.models import Order
 from django.db.models import Q
 from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
+from apps.attachments.models import Attachment
 
 from djangorestframework_camel_case.parser import CamelCaseJSONParser
 from apps.interactions.services.moderation_service import ReviewModerationService
@@ -18,18 +19,49 @@ class CartViewSet(viewsets.ModelViewSet):
     lookup_field = 'cart_item_id'
 
     def get_queryset(self):
-        return CartItem.objects.filter(user_id=self.request.user)
+        return CartItem.objects.filter(user_id=self.request.user).select_related(
+            "product_id__category_id__parent_id"
+        ).prefetch_related("product_id__attributes")
+
+    def _collect_product_ids(self, instance):
+        items = []
+        if instance is None:
+            return items
+        if isinstance(instance, CartItem):
+            return [instance]
+        if hasattr(instance, "__iter__") and not isinstance(instance, (dict, str, bytes)):
+            return [i for i in instance if isinstance(i, CartItem)]
+        return items
+
+    def get_serializer(self, *args, **kwargs):
+        instance = args[0] if args else kwargs.get("instance")
+        self._cart_items = self._collect_product_ids(instance)
+        return super().get_serializer(*args, **kwargs)
+
+    def get_serializer_context(self):
+        context = super().get_serializer_context()
+        cart_items = getattr(self, "_cart_items", [])
+        if cart_items:
+            product_ids = [str(i.product_id_id) for i in cart_items]
+            attachments = Attachment.objects.filter(
+                related_type="product", related_id__in=product_ids
+            ).order_by("display_order", "created_at")
+            attachments_map = {}
+            for att in attachments:
+                attachments_map.setdefault(str(att.related_id), []).append(att)
+            context["product_attachments_map"] = attachments_map
+        return context
 
     def perform_create(self, serializer):
         product = serializer.validated_data['product_id']
         user = self.request.user
-        
+
         existing_item = CartItem.objects.filter(user_id=user, product_id=product).first()
         if existing_item:
             existing_item.quantity += serializer.validated_data.get('quantity', 1)
             existing_item.save()
-            return 
-        
+            return
+
         serializer.save(user_id=user)
 
     @action(detail=False, methods=['delete'])
@@ -44,7 +76,37 @@ class WishlistViewSet(viewsets.ModelViewSet):
     lookup_field = 'wishlist_id'
 
     def get_queryset(self):
-        return Wishlist.objects.filter(user_id=self.request.user)
+        return Wishlist.objects.filter(user_id=self.request.user).select_related(
+            "product_id__category_id__parent_id"
+        ).prefetch_related("product_id__attributes")
+
+    def _collect_wishlist_items(self, instance):
+        if instance is None:
+            return []
+        if isinstance(instance, Wishlist):
+            return [instance]
+        if hasattr(instance, "__iter__") and not isinstance(instance, (dict, str, bytes)):
+            return [i for i in instance if isinstance(i, Wishlist)]
+        return []
+
+    def get_serializer(self, *args, **kwargs):
+        instance = args[0] if args else kwargs.get("instance")
+        self._wishlist_items = self._collect_wishlist_items(instance)
+        return super().get_serializer(*args, **kwargs)
+
+    def get_serializer_context(self):
+        context = super().get_serializer_context()
+        items = getattr(self, "_wishlist_items", [])
+        if items:
+            product_ids = [str(i.product_id_id) for i in items]
+            attachments = Attachment.objects.filter(
+                related_type="product", related_id__in=product_ids
+            ).order_by("display_order", "created_at")
+            attachments_map = {}
+            for att in attachments:
+                attachments_map.setdefault(str(att.related_id), []).append(att)
+            context["product_attachments_map"] = attachments_map
+        return context
 
     def perform_create(self, serializer):
         serializer.save(user_id=self.request.user)
@@ -64,7 +126,7 @@ class ProductReviewViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         user = self.request.user
-        queryset = ProductReview.objects.all()
+        queryset = ProductReview.objects.select_related("user_id", "product_id").all()
         is_admin = user.is_authenticated and (getattr(user, 'is_admin', False) or user.is_staff)
 
         if not is_admin:

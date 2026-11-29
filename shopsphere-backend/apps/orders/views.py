@@ -39,14 +39,13 @@ class OrderViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         user = self.request.user
-        
+        qs = Order.objects.select_related("shipping_address", "billing_address", "user").prefetch_related("items")
         if getattr(user, 'is_admin', False) or getattr(user, 'is_staff', False):
-            return Order.objects.all().order_by('-created_at')
-            
-        return Order.objects.filter(user=user).order_by('-created_at')
+            return qs.order_by('-created_at')
+        return qs.filter(user=user).order_by('-created_at')
 
     def create(self, request, *args, **kwargs):
-        cart_items = CartItem.objects.filter(user_id=request.user)
+        cart_items = CartItem.objects.filter(user_id=request.user).select_related('product_id')
 
         if not cart_items.exists():
             return Response(

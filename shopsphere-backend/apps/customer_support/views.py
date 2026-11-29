@@ -30,6 +30,7 @@ from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated, AllowAny
 from django.shortcuts import get_object_or_404
 from django.http import StreamingHttpResponse
+from django.db.models import Prefetch
 from .models import ChatRoom, Message, AIChatMessage
 from .serializers import ChatRoomSerializer, MessageSerializer
 from .utils.vector_store import store_embedding
@@ -43,9 +44,13 @@ class ChatRoomViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         user = self.request.user
+        last_msg_qs = Message.objects.select_related("sender").order_by("-created_at")
+        base = ChatRoom.objects.select_related("customer").prefetch_related(
+            Prefetch("messages", queryset=last_msg_qs, to_attr="prefetched_messages")
+        )
         if user.is_admin:
-            return ChatRoom.objects.all().order_by('-updated_at')
-        return ChatRoom.objects.filter(customer=user, is_active=True)
+            return base.order_by('-updated_at')
+        return base.filter(customer=user, is_active=True)
 
     @action(detail=False, methods=['post'])
     def get_or_create(self, request):
@@ -77,7 +82,7 @@ class MessageViewSet(viewsets.ReadOnlyModelViewSet):
         room = get_object_or_404(ChatRoom, chat_room_id=room_id)
         if user.is_customer and room.customer != user:
             return Message.objects.none()
-        return Message.objects.filter(room_id=room_id).order_by('created_at')
+        return Message.objects.filter(room_id=room_id).select_related('sender').order_by('created_at')
 
 
 class AIChatbotViewSet(viewsets.ViewSet):
