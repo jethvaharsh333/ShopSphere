@@ -16,3 +16,13 @@ db.sqlite3
 .env
 .env.local
 .env.*.local
+Dockerfile*
+.dockerignore
+README*.md
+*.md
+info/
+information.txt
+test/
+tests/
+scripts/
+docker-compose*

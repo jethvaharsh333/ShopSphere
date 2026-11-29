@@ -215,9 +215,9 @@ if not database_url or not database_url.strip():
     database_url = default_db_url
 
 DATABASES = {
-    'default': dj_database_url.config(
-        default=database_url,
-        conn_max_age=0
+    'default': dj_database_url.parse(
+        database_url,
+        conn_max_age=0,
     )
 }
 

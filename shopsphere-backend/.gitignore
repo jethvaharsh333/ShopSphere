@@ -48,7 +48,7 @@ junit.xml
 
 # Docker
 *.pid
-*.seed
+.seed
 *.pid.lock
 docker-compose.override.yml
 
@@ -62,6 +62,11 @@ media/
 *.jpg
 *.jpeg
 *.gif
+!seed_media/**/*.png
+!seed_media/**/*.jpg
+!seed_media/**/*.jpeg
+!seed_media/**/*.gif
+!seed_media/**/*.webp
 
 # Debug / temp
 debug_output.txt

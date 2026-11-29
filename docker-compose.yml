@@ -34,6 +34,23 @@ services:
   #   networks:
   #     - ecommerce-network
 
+  ecommerce-backend-migrate:
+    image: ecommerce-backend:latest
+    build:
+      context: ./shopsphere-backend
+      dockerfile: Dockerfile
+    container_name: ecommerce-backend-migrate
+    env_file:
+      - .env
+    command: sh -c "python manage.py migrate --noinput && python manage.py collectstatic --noinput && chown -R 1000:1000 /app/staticfiles /app/media"
+    user: "0:0"
+    restart: "no"
+    networks:
+      - ecommerce-network
+    volumes:
+      - backend_static:/app/staticfiles
+      - backend_media:/app/media
+
   ecommerce-backend:
     image: ecommerce-backend:latest
     build:
@@ -50,6 +67,9 @@ services:
     volumes:
       - backend_static:/app/staticfiles
       - backend_media:/app/media
+    depends_on:
+      ecommerce-backend-migrate:
+        condition: service_completed_successfully
     labels:
       - "prometheus.scrape=true"
       - "prometheus.port=8000"

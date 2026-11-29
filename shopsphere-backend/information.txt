@@ -17,10 +17,8 @@ python3 manage.py migrate
 
 DROP SCHEMA public CASCADE;CREATE SCHEMA public;GRANT ALL ON SCHEMA public TO public;
 
-python3 -m venv venv
-source .venv/bin/activate
-.venv\Scripts\activate
-pip install -r requirements.txt
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
 
 ngrok http 8000
@@ -31,3 +29,8 @@ python manage.py run_notification_consumer
 react - redux, routes,  clean code, 
 rest cycle, sse, webscokets, ai terminology,, langchain, langgraph,  rag, , pinecon, 
 docker, jenkins, grafana, promethes, loki
+
+cd shopsphere-backend
+python manage.py download_seed_media   # optional, images already present
+python manage.py upload_seed_media     # needs CLOUDINARY_* env vars
+python manage.py seed_db               # seeds DB; uses Cloudinary stable IDs when CLOUDINARY_CLOUD_NAME is set
