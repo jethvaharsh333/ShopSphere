@@ -68,7 +68,7 @@ cd shopsphere-backend
 docker build -t shopsphere-backend:local .
 ```
 
-Provide runtime env vars (e.g. `--env-file .env`) with at least `SECRET_KEY`, `DEBUG`, `DATABASE_URL`, `ALLOWED_HOSTS`, `CORS_ALLOWED_ORIGINS`, `CSRF_TRUSTED_ORIGINS`, `FRONTEND_URL`.
+Provide runtime env vars (e.g. `--env-file .env`) with at least `SECRET_KEY`, `DEBUG`, `DATABASE_URL`, `ALLOWED_HOSTS`, `CORS_ALLOWED_ORIGINS`, `CSRF_TRUSTED_ORIGINS`, `FRONTEND_URL`, `EMAIL_USER`, `EMAIL_PASS`, and `DEFAULT_FROM_EMAIL`.
 
 #### DB not created / first run
 Run release step first:
@@ -139,6 +139,19 @@ python manage.py download_seed_media
 python manage.py reset_db --yes --mode catalog
 python manage.py keep_warm
 ```
+
+## Authentication
+
+Customer accounts require email verification before login. The flow is:
+
+1. Sign up at `/register` → account is created unverified.
+2. Open the emailed `/verify-email?token=...` link within 5 minutes.
+3. Log in at `/login` after verification.
+4. Use `/forgot-password` → `/reset-password?token=...` for password resets (1 hour expiry).
+
+Unverified users can request another link from the login page or `/check-email`; resends are rate-limited to one per minute. Password resets invalidate existing refresh/access/WebSocket sessions.
+
+Email is sent with Gmail SMTP (`smtp.gmail.com:587`, TLS). Set `EMAIL_USER`, `EMAIL_PASS` (Gmail App Password), and `DEFAULT_FROM_EMAIL` in the backend environment. See `shopsphere-backend/README.md` for the complete env block.
 
 ## Admin access
 

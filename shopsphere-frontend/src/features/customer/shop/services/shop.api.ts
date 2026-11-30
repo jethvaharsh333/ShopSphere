@@ -51,6 +51,26 @@ export const shopApi = {
     return data;
   },
 
+  searchProducts: async (
+    search: string,
+    limit = 6,
+    signal?: AbortSignal
+  ): Promise<Product[]> => {
+    const queryParams = new URLSearchParams({
+      is_active: 'true',
+      search,
+      page: '1',
+      page_size: String(limit),
+    });
+
+    const { data } = await api.get<Product[] | PaginatedProducts>(
+      `/catalog/products/?${queryParams.toString()}`,
+      { signal }
+    );
+
+    return Array.isArray(data) ? data : data.results;
+  },
+
   getProductById: async (id: string): Promise<Product> => {
     // Optimization: If id starts with 'p-', it's likely a productId, not the primary key 'id'
     // So we skip the direct lookup to avoid 404 errors in the console

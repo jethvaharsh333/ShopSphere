@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { Heart, ShoppingCart, Trash2 } from 'lucide-react';
+import { Heart, Loader2, ShoppingCart, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/features/auth/auth.hooks';
 import { useWishlist } from '@/features/customer/wishlist/wishlist.hooks';
@@ -9,7 +9,7 @@ import { useCart } from '@/features/customer/cart/cart.hooks';
 const Wishlist = () => {
   const { user, isAuthenticated } = useAuth();
   const { items, loading, loadWishlist, removeItem } = useWishlist();
-  const { addItem: addToCart } = useCart();
+  const { addItem: addToCart, addingProductIds } = useCart();
 
   useEffect(() => {
     loadWishlist();
@@ -60,8 +60,15 @@ const Wishlist = () => {
                     variant="outline"
                     className="text-xs"
                     onClick={() => user && addToCart(item.productId)}
+                    disabled={addingProductIds.includes(item.productId)}
                   >
-                    <ShoppingCart className="h-3 w-3 mr-1" /> Add to Cart
+                    {addingProductIds.includes(item.productId) ? (
+                      <Loader2 className="h-3 w-3 animate-spin" />
+                    ) : (
+                      <>
+                        <ShoppingCart className="h-3 w-3 mr-1" /> Add to Cart
+                      </>
+                    )}
                   </Button>
                   <Button
                     size="sm"

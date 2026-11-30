@@ -2,16 +2,20 @@ import { createSlice } from '@reduxjs/toolkit';
 import type { CartItem, OperationState } from '@/features/admin/types';
 import { fetchCart, addToCart, updateCartQuantity, removeFromCart, clearCart } from './cart.thunks';
 
+interface CartAddState extends OperationState {
+  productIds: string[];
+}
+
 interface CartState {
   items: OperationState<CartItem[]>;
-  add: OperationState;
+  add: CartAddState;
   update: OperationState;
   remove: OperationState;
 }
 
 const initialState: CartState = {
   items: { loading: false, error: null, data: [] },
-  add: { loading: false, error: null },
+  add: { loading: false, error: null, productIds: [] },
   update: { loading: false, error: null },
   remove: { loading: false, error: null },
 };
@@ -22,6 +26,7 @@ const cartSlice = createSlice({
   reducers: {
     resetCart(state) {
       state.items = { loading: false, error: null, data: [] };
+      state.add = { loading: false, error: null, productIds: [] };
     },
   },
   extraReducers: (builder) => {
@@ -31,9 +36,24 @@ const cartSlice = createSlice({
     builder.addCase(fetchCart.rejected, (state, action) => { state.items.loading = false; state.items.error = action.payload as string; });
 
     // Add
-    builder.addCase(addToCart.pending, (state) => { state.add.loading = true; state.add.error = null; });
+    builder.addCase(addToCart.pending, (state, action) => {
+      state.add.loading = true;
+      state.add.error = null;
+
+      const productIds = Array.isArray(state.add.productIds)
+        ? state.add.productIds
+        : [];
+      if (!productIds.includes(action.meta.arg.productId)) {
+        productIds.push(action.meta.arg.productId);
+      }
+      state.add.productIds = productIds;
+    });
     builder.addCase(addToCart.fulfilled, (state, action) => {
-      state.add.loading = false;
+      state.add.productIds = (
+        Array.isArray(state.add.productIds) ? state.add.productIds : []
+      ).filter((productId) => productId !== action.meta.arg.productId);
+      state.add.loading = state.add.productIds.length > 0;
+
       const index = state.items.data?.findIndex((i) => i.cartItemId === action.payload.cartItemId);
       if (index !== undefined && index !== -1 && state.items.data) {
         // Update existing item
@@ -43,7 +63,13 @@ const cartSlice = createSlice({
         state.items.data?.push(action.payload);
       }
     });
-    builder.addCase(addToCart.rejected, (state, action) => { state.add.loading = false; state.add.error = action.payload as string; });
+    builder.addCase(addToCart.rejected, (state, action) => {
+      state.add.productIds = (
+        Array.isArray(state.add.productIds) ? state.add.productIds : []
+      ).filter((productId) => productId !== action.meta.arg.productId);
+      state.add.loading = state.add.productIds.length > 0;
+      state.add.error = action.payload as string;
+    });
 
     // Update quantity
     builder.addCase(updateCartQuantity.pending, (state) => { state.update.loading = true; state.update.error = null; });

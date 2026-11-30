@@ -40,6 +40,10 @@ import Compare from "@/pages/customer/Compare";
 // Auth
 import Login from "@/features/auth/components/Login";
 import Register from "@/features/auth/components/Register";
+import CheckEmail from "@/features/auth/components/CheckEmail";
+import VerifyEmail from "@/features/auth/components/VerifyEmail";
+import ForgotPassword from "@/features/auth/components/ForgotPassword";
+import ResetPassword from "@/features/auth/components/ResetPassword";
 import PaymentReturn from "./pages/customer/PaymentReturn";
 import { FloatingCartWrapper } from "./components/common/FloatingCartWrapper";
 import { PaymentCancel, PaymentSuccess } from "./pages/customer/PaymentStatus";
@@ -77,13 +81,19 @@ const App = () => {
             <BrowserRouter>
               {/* <FloatingCartWrapper /> */}
               <Routes>
+                {/* Auth Routes (standalone, no navbar/footer) */}
+                <Route path="/login" element={<Login />} />
+                <Route path="/register" element={<Register />} />
+                <Route path="/check-email" element={<CheckEmail />} />
+                <Route path="/verify-email" element={<VerifyEmail />} />
+                <Route path="/forgot-password" element={<ForgotPassword />} />
+                <Route path="/reset-password" element={<ResetPassword />} />
+
                 {/* Customer Routes */}
                 <Route element={<CustomerLayout />}>
                   <Route path="/" element={<Home />} />
                   <Route path="/products" element={<ProductListing />} />
                   <Route path="/products/:id" element={<ProductDetail />} />
-                  <Route path="/login" element={<Login />} />
-                  <Route path="/register" element={<Register />} />
                   <Route path="/compare" element={<Compare />} />
 
                   <Route

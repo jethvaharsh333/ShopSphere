@@ -13,7 +13,18 @@ def get_user_from_token(token):
     try:
         payload = jwt.decode(token, settings.SECRET_KEY, algorithms=["HS256"])
         user_id = payload.get("user_id")
-        return User.objects.get(user_id=user_id)
+        user = User.objects.get(user_id=user_id)
+
+        invalidated_at = getattr(user, "sessions_invalidated_at", None)
+        issued_at = payload.get("iat")
+        if (
+            invalidated_at
+            and issued_at is not None
+            and int(issued_at) < int(invalidated_at.timestamp())
+        ):
+            return AnonymousUser()
+
+        return user
     except (jwt.ExpiredSignatureError, jwt.DecodeError, User.DoesNotExist):
         return AnonymousUser()
 

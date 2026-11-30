@@ -34,9 +34,26 @@ export const setupInterceptors = (store: any) => {
   api.interceptors.response.use(
     (response) => response,
     async (error) => {
-      const originalRequest = error.config;
+      const originalRequest = error.config || {};
+      const requestUrl = originalRequest.url || "";
+      const publicAuthPaths = [
+        "/auth/login/",
+        "/auth/register/",
+        "/auth/verify-email/",
+        "/auth/resend-verification/",
+        "/auth/forgot-password/",
+        "/auth/reset-password/",
+        "/auth/refresh/",
+      ];
+      const isPublicAuthRequest = publicAuthPaths.some((path) =>
+        requestUrl.includes(path)
+      );
 
-      if (error.response?.status === 401 && !originalRequest._retry) {
+      if (
+        error.response?.status === 401 &&
+        !isPublicAuthRequest &&
+        !originalRequest._retry
+      ) {
         originalRequest._retry = true; // Mark as retried
 
         try {
@@ -88,7 +105,9 @@ export const setupInterceptors = (store: any) => {
         }
       }
       
-      handleApiError(error);
+      if (!isPublicAuthRequest) {
+        handleApiError(error);
+      }
       return Promise.reject(error);
     }
   );

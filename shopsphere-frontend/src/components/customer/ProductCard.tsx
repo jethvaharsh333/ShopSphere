@@ -15,7 +15,6 @@ interface ProductCardProps {
   onToggleCompare?: (productId: string) => void;
   isInWishlist?: boolean;
   isInCompare?: boolean;
-  isAddingToCart?: boolean;
 }
 
 export function ProductCard({
@@ -25,11 +24,10 @@ export function ProductCard({
   onToggleCompare,
   isInWishlist = false,
   isInCompare = false,
-  isAddingToCart = false,
 }: ProductCardProps) {
   const { t } = useTranslation();
-    const { addingToCart } = useCart();
-  
+  const { addingProductIds } = useCart();
+  const isProductAdding = addingProductIds.includes(product.productId);
 
   return (
     <Card className="group overflow-hidden border transition-shadow hover:shadow-md">
@@ -97,10 +95,14 @@ export function ProductCard({
             <Button
               size="sm"
               variant="outline"
-              className="h-8 text-xs"
+              className={
+                isProductAdding ? "h-8 w-8 p-0" : "h-8 text-xs"
+              }
               onClick={() => onAddToCart(product.productId)}
+              disabled={isProductAdding}
+              aria-label={t('product.add_to_cart')}
             >
-              {isAddingToCart ? (
+              {isProductAdding ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
               ) : (
                 <>

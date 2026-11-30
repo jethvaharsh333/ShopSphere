@@ -1,0 +1,13 @@
+Hi,
+
+Thanks for signing up for ShopSphere.
+
+Please verify your email address by opening this link:
+
+{{ verification_url }}
+
+This link expires in {{ expires_minutes }} minutes and can only be used once.
+
+If you didn't create this account, you can safely ignore this email.
+
+— ShopSphere

@@ -11,10 +11,49 @@ export interface RegisterRequest {
   confirmPassword: string;
 }
 
+export interface RegisterResponse {
+  message: string;
+  email: string;
+  emailSent?: boolean;
+  retryAfter?: number;
+}
+
 export interface AuthResponse {
   user: User;
   access: string;
   refresh: string;
+}
+
+export interface VerifyEmailRequest {
+  token: string;
+}
+
+export interface ResendVerificationRequest {
+  email: string;
+}
+
+export interface ForgotPasswordRequest {
+  email: string;
+}
+
+export interface ResetPasswordRequest {
+  token: string;
+  password: string;
+  confirmPassword: string;
+}
+
+export interface MessageResponse {
+  message: string;
+  retryAfter?: number;
+}
+
+export interface ApiErrorPayload {
+  detail?: string;
+  message?: string;
+  code?: string;
+  email?: string;
+  retryAfter?: number;
+  [key: string]: unknown;
 }
 
 export interface AuthState {

@@ -62,7 +62,7 @@ DEBUG = os.getenv('DEBUG', 'True').lower() in ('true', '1', 't')
 STRIPE_PUBLIC_KEY = os.getenv('STRIPE_PUBLISHABLE_KEY')
 STRIPE_SECRET_KEY = os.getenv('STRIPE_SECRET_KEY')
 STRIPE_WEBHOOK_SECRET = os.getenv('STRIPE_WEBHOOK_SECRET')
-FRONTEND_URL = os.getenv('FRONTEND_URL')
+FRONTEND_URL = os.getenv('FRONTEND_URL', 'http://localhost:8080')
 
 # ALLOWED HOSTS - Dynamic from ENV or defaults to all hosts for local/generic access
 allowed_hosts_env = os.getenv('ALLOWED_HOSTS')
@@ -157,7 +157,7 @@ ROOT_URLCONF = 'core.urls'
 TEMPLATES = [
     {
         'BACKEND': 'django.template.backends.django.DjangoTemplates',
-        'DIRS': [],
+        'DIRS': [BASE_DIR / 'templates'],
         'APP_DIRS': True,
         'OPTIONS': {
             'context_processors': [
@@ -281,7 +281,7 @@ REST_FRAMEWORK = {
     ),
     'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
     'DEFAULT_AUTHENTICATION_CLASSES': (
-        'rest_framework_simplejwt.authentication.JWTAuthentication',
+        'apps.authentication.authentication.ShopSphereJWTAuthentication',
     ),
     'DEFAULT_EXCEPTION_HANDLER': 'apps.common.exceptions.global_exception_handler',
     'DEFAULT_FILTER_BACKENDS': (
@@ -356,10 +356,18 @@ CORS_ALLOW_HEADERS = [
 ]
 
 # Email Configuration
-EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
+EMAIL_BACKEND = os.getenv(
+    'EMAIL_BACKEND',
+    'django.core.mail.backends.smtp.EmailBackend',
+)
 EMAIL_HOST = 'smtp.gmail.com'
 EMAIL_PORT = 587
 EMAIL_USE_TLS = True
 EMAIL_HOST_USER = os.getenv('EMAIL_USER')
 EMAIL_HOST_PASSWORD = os.getenv('EMAIL_PASS')
-DEFAULT_FROM_EMAIL = f"ShopSphere <{os.getenv('EMAIL_USER')}>"
+_email_user = os.getenv('EMAIL_USER', '')
+DEFAULT_FROM_EMAIL = os.getenv(
+    'DEFAULT_FROM_EMAIL',
+    f"ShopSphere <{_email_user}>" if _email_user else "ShopSphere <no-reply@shopsphere.local>",
+)
+EMAIL_TIMEOUT = 10

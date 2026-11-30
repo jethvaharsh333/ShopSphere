@@ -1,10 +1,15 @@
-import { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
-import { useTranslation } from 'react-i18next';
-import { useAuth } from '@/features/auth/auth.hooks';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import { useState } from "react";
+import { useNavigate, Link } from "react-router-dom";
+import { useTranslation } from "react-i18next";
+import toast from "react-hot-toast";
+
+import { useAuth } from "@/features/auth/auth.hooks";
+import { getAuthErrorField, getAuthErrorMessage } from "@/features/auth/auth.utils";
+import { isPasswordStrong } from "@/features/auth/passwordRules";
+import { PasswordChecklist } from "@/features/auth/components/PasswordChecklist";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   Card,
   CardContent,
@@ -12,50 +17,94 @@ import {
   CardTitle,
   CardDescription,
   CardFooter,
-} from '@/components/ui/card';
-import { toast, useToast } from '@/hooks/use-toast';
+} from "@/components/ui/card";
 
 const Register = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { register, loading } = useAuth();
 
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const {toast} = useToast();
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [showPasswordRequirements, setShowPasswordRequirements] =
+    useState(false);
+
+  const handlePasswordChange = (value: string) => {
+    setPassword(value);
+
+    if (showPasswordRequirements && isPasswordStrong(value)) {
+      setShowPasswordRequirements(false);
+      setError((current) =>
+        current === "Please satisfy all password requirements." ? null : current
+      );
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    setFieldErrors({});
+
+    if (!isPasswordStrong(password)) {
+      setShowPasswordRequirements(true);
+      setError("Please satisfy all password requirements.");
+      return;
+    }
 
     if (password !== confirmPassword) {
-      setError('Passwords do not match');
+      setError("Passwords do not match");
       return;
     }
 
     try {
-      await register({ email, password, confirmPassword });
-      toast({title: "Account created successfully!"});
-      navigate('/login');
-    } catch (err: any) {
-      setError(err.message || 'Registration failed');
+      const response = await register({ email, password, confirmPassword });
+      const verificationEmail = response.email || email;
+
+      sessionStorage.setItem("pendingVerificationEmail", verificationEmail);
+      if (response.emailSent === false) {
+        toast.error(
+          response.message ||
+            "Account created, but we couldn't send the verification email."
+        );
+      } else {
+        toast.success("Confirmation email sent!");
+      }
+      navigate(
+        `/check-email?email=${encodeURIComponent(verificationEmail)}`,
+        { replace: true }
+      );
+    } catch (err: unknown) {
+      const passwordError = getAuthErrorField(err, "password") || "";
+
+      setFieldErrors({
+        email: getAuthErrorField(err, "email") || "",
+        password: passwordError,
+        confirmPassword: getAuthErrorField(err, "confirmPassword") || "",
+      });
+      if (passwordError) {
+        setShowPasswordRequirements(true);
+      }
+      setError(getAuthErrorMessage(err, "Registration failed"));
     }
   };
 
   return (
-    <div className="flex min-h-[80vh] items-center justify-center px-4">
+    <div className="flex min-h-screen items-center justify-center bg-muted/30 px-4 py-10">
       <Card className="w-full max-w-md">
         <CardHeader className="space-y-1">
-          <CardTitle className="text-2xl font-bold">{t('auth.register.title')}</CardTitle>
-          <CardDescription>{t('auth.register.subtitle')}</CardDescription>
+          <CardTitle className="text-2xl font-bold">
+            {t("auth.register.title")}
+          </CardTitle>
+          <CardDescription>{t("auth.register.subtitle")}</CardDescription>
         </CardHeader>
 
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="email">{t('auth.register.email_label')}</Label>
+              <Label htmlFor="email">{t("auth.register.email_label")}</Label>
               <Input
                 id="email"
                 type="email"
@@ -66,24 +115,39 @@ const Register = () => {
                 disabled={loading}
                 autoComplete="email"
               />
+              {fieldErrors.email && (
+                <p className="text-sm text-destructive">{fieldErrors.email}</p>
+              )}
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="password">{t('auth.register.password_label')}</Label>
+              <Label htmlFor="password">
+                {t("auth.register.password_label")}
+              </Label>
               <Input
                 id="password"
                 type="password"
                 placeholder="••••••••"
                 required
                 value={password}
-                onChange={(e) => setPassword(e.target.value)}
+                onChange={(e) => handlePasswordChange(e.target.value)}
                 disabled={loading}
                 autoComplete="new-password"
               />
+              {showPasswordRequirements && (
+                <PasswordChecklist password={password} className="pt-1" />
+              )}
+              {fieldErrors.password && (
+                <p className="text-sm text-destructive">
+                  {fieldErrors.password}
+                </p>
+              )}
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="confirmPassword">{t('auth.register.confirm_password_label')}</Label>
+              <Label htmlFor="confirmPassword">
+                {t("auth.register.confirm_password_label")}
+              </Label>
               <Input
                 id="confirmPassword"
                 type="password"
@@ -94,6 +158,11 @@ const Register = () => {
                 disabled={loading}
                 autoComplete="new-password"
               />
+              {fieldErrors.confirmPassword && (
+                <p className="text-sm text-destructive">
+                  {fieldErrors.confirmPassword}
+                </p>
+              )}
             </div>
 
             {error && (
@@ -103,16 +172,21 @@ const Register = () => {
             )}
 
             <Button className="w-full" type="submit" disabled={loading}>
-              {loading ? t('auth.register.loading_button') : t('auth.register.submit_button')}
+              {loading
+                ? t("auth.register.loading_button")
+                : t("auth.register.submit_button")}
             </Button>
           </form>
         </CardContent>
 
         <CardFooter className="flex justify-center">
           <p className="text-sm text-muted-foreground">
-            {t('auth.register.existing_account')}{' '}
-            <Link to="/login" className="text-primary hover:underline font-medium">
-              {t('auth.register.sign_in_link')}
+            {t("auth.register.existing_account")}{" "}
+            <Link
+              to="/login"
+              className="text-primary hover:underline font-medium"
+            >
+              {t("auth.register.sign_in_link")}
             </Link>
           </p>
         </CardFooter>

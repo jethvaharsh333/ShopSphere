@@ -10,6 +10,7 @@ import {
   Minus,
   Plus,
   ArrowLeft,
+  Loader2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -29,7 +30,7 @@ const ProductDetail = () => {
   const { id } = useParams<{ id: string }>();
   const { selectedProduct, loadingProduct, loadProduct, clearProduct } = useShop();
   const { user, isAuthenticated } = useAuth();
-  const { addItem, addingToCart } = useCart();
+  const { addItem, addingProductIds } = useCart();
   const {
     isInWishlist,
     addItem: addWish,
@@ -115,6 +116,7 @@ const ProductDetail = () => {
   }
 
   const inWishlist = isInWishlist(selectedProduct.productId);
+  const isAddingToCart = addingProductIds.includes(selectedProduct.productId);
   const shareUrl = window.location.href;
 
   return (
@@ -252,10 +254,12 @@ const ProductDetail = () => {
                   <Button
                     className="flex-1"
                     onClick={handleAddToCart}
-                    disabled={selectedProduct.quantity === 0}
+                    disabled={
+                      isAddingToCart || selectedProduct.quantity === 0
+                    }
                   >
-                    {addingToCart ? (
-                      <span className="animate-pulse">...</span>
+                    {isAddingToCart ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
                     ) : (
                       <>
                         <ShoppingCart className="mr-2 h-4 w-4" />

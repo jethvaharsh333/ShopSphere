@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { ProductCard } from "@/components/customer/ProductCard";
@@ -33,7 +33,7 @@ const ProductListing = () => {
     toggleCompare,
   } = useShop();
   const { user, isAuthenticated } = useAuth();
-  const { addItem, addingToCart } = useCart();
+  const { addItem } = useCart();
   const {
     isInWishlist,
     addItem: addWish,
@@ -131,14 +131,6 @@ const ProductListing = () => {
     });
   };
 
-  const [addingProductId, setAddingProductId] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!addingToCart) {
-      setAddingProductId(null);
-    }
-  }, [addingToCart]);
-
   const handleToggleWishlist = (productId: string) => {
     requireAuth(() => {
       const existing = wishlistItems.find((i) => i.productId === productId);
@@ -213,9 +205,6 @@ const ProductListing = () => {
                   onToggleCompare={toggleCompare}
                   isInWishlist={isInWishlist(product.productId)}
                   isInCompare={compareList.includes(product.productId)}
-                  isAddingToCart={
-                    addingToCart && addingProductId === product.productId
-                  }
                 />
               ))}
             </div>

@@ -20,6 +20,7 @@ class UserManager(BaseUserManager):
         extra_fields.setdefault('is_staff', True)
         extra_fields.setdefault('is_superuser', True)
         extra_fields.setdefault('user_type', 'admin')
+        extra_fields.setdefault('email_verified', True)
         return self.create_user(email, password, **extra_fields)
 
 class User(AbstractUser, PermissionsMixin):
@@ -35,6 +36,7 @@ class User(AbstractUser, PermissionsMixin):
     
     phone = models.CharField(max_length=10, blank=True, null=True)
     email_verified = models.BooleanField(default=False)
+    sessions_invalidated_at = models.DateTimeField(blank=True, null=True)
     
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

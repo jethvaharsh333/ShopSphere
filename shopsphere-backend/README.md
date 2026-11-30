@@ -28,9 +28,29 @@ ALLOWED_HOSTS=*
 CORS_ALLOWED_ORIGINS=http://localhost:8080,http://127.0.0.1:8080
 CSRF_TRUSTED_ORIGINS=http://localhost:8080,http://127.0.0.1:8080
 FRONTEND_URL=http://localhost:8080
+EMAIL_USER=youraddress@gmail.com
+EMAIL_PASS=your-gmail-app-password
+DEFAULT_FROM_EMAIL=ShopSphere <youraddress@gmail.com>
 ```
 
 > `DATABASE_URL=` empty falls back to local SQLite (if settings allow). For Postgres, set a full `postgresql://...` URL.
+>
+> `EMAIL_PASS` must be a Gmail App Password (not your normal Gmail password). For local UI testing without sending real mail, set `EMAIL_BACKEND=django.core.mail.backends.console.EmailBackend`.
+
+## Authentication flows
+
+The frontend uses these public endpoints:
+
+| Endpoint | Purpose |
+| --- | --- |
+| `POST /api/auth/register/` | Create an unverified account and send a verification link |
+| `POST /api/auth/verify-email/` | Consume a single-use email verification token (5 min expiry) |
+| `POST /api/auth/resend-verification/` | Resend a verification link (60 second cooldown) |
+| `POST /api/auth/forgot-password/` | Send a password reset link when the account exists |
+| `POST /api/auth/reset-password/` | Consume a single-use reset token (1 hour expiry) and invalidate old sessions |
+| `POST /api/auth/login/` | Log in; unverified customers receive `code: "email_not_verified"` |
+
+Tokens are stored as SHA-256 hashes in `authentication_authtoken`; raw tokens only travel in email links. Password resets blacklist outstanding refresh tokens and reject older access/WebSocket tokens through `sessions_invalidated_at`.
 
 ## Run locally (no Docker)
 
