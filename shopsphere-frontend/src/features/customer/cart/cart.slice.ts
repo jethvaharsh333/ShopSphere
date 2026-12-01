@@ -6,18 +6,22 @@ interface CartAddState extends OperationState {
   productIds: string[];
 }
 
+interface CartRemoveState extends OperationState {
+  cartItemIds: string[];
+}
+
 interface CartState {
   items: OperationState<CartItem[]>;
   add: CartAddState;
   update: OperationState;
-  remove: OperationState;
+  remove: CartRemoveState;
 }
 
 const initialState: CartState = {
   items: { loading: false, error: null, data: [] },
   add: { loading: false, error: null, productIds: [] },
   update: { loading: false, error: null },
-  remove: { loading: false, error: null },
+  remove: { loading: false, error: null, cartItemIds: [] },
 };
 
 const cartSlice = createSlice({
@@ -27,6 +31,8 @@ const cartSlice = createSlice({
     resetCart(state) {
       state.items = { loading: false, error: null, data: [] };
       state.add = { loading: false, error: null, productIds: [] };
+      state.update = { loading: false, error: null };
+      state.remove = { loading: false, error: null, cartItemIds: [] };
     },
   },
   extraReducers: (builder) => {
@@ -87,12 +93,32 @@ const cartSlice = createSlice({
     builder.addCase(updateCartQuantity.rejected, (state, action) => { state.update.loading = false; state.update.error = action.payload as string; });
 
     // Remove
-    builder.addCase(removeFromCart.pending, (state) => { state.remove.loading = true; state.remove.error = null; });
+    builder.addCase(removeFromCart.pending, (state, action) => {
+      state.remove.loading = true;
+      state.remove.error = null;
+
+      const cartItemIds = Array.isArray(state.remove.cartItemIds)
+        ? state.remove.cartItemIds
+        : [];
+      if (!cartItemIds.includes(action.meta.arg)) {
+        cartItemIds.push(action.meta.arg);
+      }
+      state.remove.cartItemIds = cartItemIds;
+    });
     builder.addCase(removeFromCart.fulfilled, (state, action) => {
-      state.remove.loading = false;
+      state.remove.cartItemIds = (
+        Array.isArray(state.remove.cartItemIds) ? state.remove.cartItemIds : []
+      ).filter((cartItemId) => cartItemId !== action.payload);
+      state.remove.loading = state.remove.cartItemIds.length > 0;
       state.items.data = state.items.data?.filter((i) => i.cartItemId !== action.payload);
     });
-    builder.addCase(removeFromCart.rejected, (state, action) => { state.remove.loading = false; state.remove.error = action.payload as string; });
+    builder.addCase(removeFromCart.rejected, (state, action) => {
+      state.remove.cartItemIds = (
+        Array.isArray(state.remove.cartItemIds) ? state.remove.cartItemIds : []
+      ).filter((cartItemId) => cartItemId !== action.meta.arg);
+      state.remove.loading = state.remove.cartItemIds.length > 0;
+      state.remove.error = action.payload as string;
+    });
 
     // Clear
     builder.addCase(clearCart.fulfilled, (state) => { state.items.data = []; });

@@ -1,9 +1,10 @@
 import { useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Trash2, Minus, Plus, ShoppingBag, ArrowRight } from 'lucide-react';
+import { Trash2, Minus, Plus, ShoppingBag, ArrowRight, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
+import { Skeleton } from '@/components/ui/skeleton';
 import { useAuth } from '@/features/auth/auth.hooks';
 import { useCart } from '@/features/customer/cart/cart.hooks';
 
@@ -11,7 +12,16 @@ const Cart = ({ onCheckout }: { onCheckout?: () => void }) => {
   const { t } = useTranslation();
   const { user, isAuthenticated } = useAuth();
   const location = useLocation();
-  const { items, loading, error, totalPrice, loadCart, updateQuantity, removeItem } = useCart();
+  const {
+    items,
+    loading,
+    error,
+    totalPrice,
+    loadCart,
+    updateQuantity,
+    removeItem,
+    removingCartItemIds,
+  } = useCart();
   const viewOn = ["/cart"];
 
   useEffect(() => {
@@ -42,7 +52,64 @@ const Cart = ({ onCheckout }: { onCheckout?: () => void }) => {
   }
 
   if (loading) {
-    return <div className="container py-16 text-center">Loading cart...</div>;
+    return (
+      <div
+        className="container py-8"
+        aria-busy="true"
+        aria-label="Loading cart"
+      >
+        {viewOn.includes(location.pathname) && (
+          <Skeleton className="mb-6 h-8 w-40" />
+        )}
+
+        <div className="grid gap-8 lg:grid-cols-2">
+          <div className="space-y-4 lg:col-span-2">
+            {Array.from({ length: 2 }).map((_, index) => (
+              <div
+                key={index}
+                className="flex gap-4 rounded-lg border p-4"
+              >
+                <Skeleton className="h-24 w-24 shrink-0 rounded-md" />
+
+                <div className="min-w-0 flex-1 space-y-3">
+                  <Skeleton className="h-4 w-3/4" />
+                  <Skeleton className="h-6 w-24" />
+
+                  <div className="mt-2 flex items-center justify-between">
+                    <Skeleton className="h-8 w-24 rounded-md" />
+                    <Skeleton className="h-8 w-8 rounded-md" />
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="h-fit rounded-lg border p-6 lg:col-span-2">
+            <Skeleton className="mb-4 h-5 w-32" />
+
+            <div className="space-y-3">
+              <div className="flex justify-between gap-4">
+                <Skeleton className="h-4 w-32" />
+                <Skeleton className="h-4 w-20" />
+              </div>
+              <div className="flex justify-between gap-4">
+                <Skeleton className="h-4 w-24" />
+                <Skeleton className="h-4 w-28" />
+              </div>
+            </div>
+
+            <Separator className="my-4" />
+
+            <div className="flex justify-between gap-4">
+              <Skeleton className="h-6 w-20" />
+              <Skeleton className="h-6 w-24" />
+            </div>
+
+            <Skeleton className="mt-4 h-10 w-full rounded-md" />
+          </div>
+        </div>
+      </div>
+    );
   }
 
   if (error) {
@@ -93,8 +160,19 @@ const Cart = ({ onCheckout }: { onCheckout?: () => void }) => {
                       <Plus className="h-3 w-3" />
                     </Button>
                   </div>
-                  <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive" onClick={() => removeItem(item.cartItemId)}>
-                    <Trash2 className="h-4 w-4" />
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="text-destructive hover:text-destructive"
+                    onClick={() => removeItem(item.cartItemId)}
+                    disabled={removingCartItemIds.includes(item.cartItemId)}
+                    aria-label={`Remove ${item.product?.name || 'item'} from cart`}
+                  >
+                    {removingCartItemIds.includes(item.cartItemId) ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Trash2 className="h-4 w-4" />
+                    )}
                   </Button>
                 </div>
               </div>

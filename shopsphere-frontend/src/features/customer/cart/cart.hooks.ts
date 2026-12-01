@@ -10,6 +10,7 @@ export const useCart = () => {
     loading: state?.items?.loading ?? false,
     error: state?.items?.error ?? null,
     addingProductIds: state?.add?.productIds ?? [],
+    removingCartItemIds: state?.remove?.cartItemIds ?? [],
     totalItems: (state?.items?.data ?? []).reduce((sum, i) => sum + i.quantity, 0),
     totalPrice: (state?.items?.data ?? []).reduce((sum, i) => sum + (i.product?.price ?? 0) * i.quantity, 0),
 

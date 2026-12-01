@@ -1,12 +1,37 @@
 // utils/errorHandler.ts
 import toast from 'react-hot-toast';
 
-export const handleApiError = (error: any): void => {
+interface ApiError {
+  code?: string;
+  name?: string;
+  message?: string;
+  response?: {
+    status?: number;
+    data?: unknown;
+  };
+  config?: {
+    signal?: {
+      aborted?: boolean;
+    };
+  };
+}
+
+export const handleApiError = (error: unknown): void => {
+  const err = error as ApiError;
+  const isCanceled =
+    err?.code === 'ERR_CANCELED' ||
+    err?.name === 'CanceledError' ||
+    err?.name === 'AbortError' ||
+    err?.config?.signal?.aborted === true;
+
+  // Aborted requests are expected during debounced searches and navigation.
+  if (isCanceled) return;
+
   console.error(error);
   
   // Get error data from response
-  const status = error?.response?.status;
-  const errorData = error.response?.data || error;
+  const status = err?.response?.status;
+  const errorData = err.response?.data || err;
 
   if (status === 401) {
     toast.error('Unauthorized: Please log in again.');
@@ -49,5 +74,5 @@ export const handleApiError = (error: any): void => {
   }
   
   // Case 4: Fallback
-  toast.error(error.message || 'Something went wrong');
+  toast.error(err.message || 'Something went wrong');
 };

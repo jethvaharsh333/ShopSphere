@@ -5,7 +5,7 @@ import ChatWidget from '@/features/chat/components/ChatWidget';
 
 export function CustomerLayout() {
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className="flex min-h-[100svh] flex-col">
       <Navbar />
       <main className="flex-1">
         <Outlet />

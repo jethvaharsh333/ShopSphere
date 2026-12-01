@@ -36,6 +36,7 @@ const ProductDetail = () => {
     addItem: addWish,
     removeItem: removeWish,
     items: wishlistItems,
+    pendingProductIds,
   } = useWishlist();
   const {
     reviews,
@@ -52,6 +53,7 @@ const ProductDetail = () => {
 
   useEffect(() => {
     if (id) {
+      setQuantity(1);
       loadProduct(id);
       loadReviews(id);
       addViewed(id);
@@ -61,18 +63,25 @@ const ProductDetail = () => {
     };
   }, [id]);
 
-  const handleAddToCart = () => {
-    if (user && selectedProduct) {
-      addItem(selectedProduct.productId, quantity);
+  const handleAddToCart = async () => {
+    if (!user || !selectedProduct) return;
+
+    try {
+      await addItem(selectedProduct.productId, quantity).unwrap();
+      setQuantity(1);
+    } catch {
+      // The global API error handler displays the failure message.
     }
   };
 
   const handleToggleWishlist = () => {
     if (!user || !selectedProduct) return;
+    if (pendingProductIds.includes(selectedProduct.productId)) return;
+
     const existing = wishlistItems.find(
       (i) => i.productId === selectedProduct.productId
     );
-    if (existing) removeWish(existing.id);
+    if (existing) removeWish(existing.wishlistId);
     else addWish(selectedProduct.productId);
   };
 
@@ -117,6 +126,9 @@ const ProductDetail = () => {
 
   const inWishlist = isInWishlist(selectedProduct.productId);
   const isAddingToCart = addingProductIds.includes(selectedProduct.productId);
+  const isWishlistPending = pendingProductIds.includes(
+    selectedProduct.productId
+  );
   const shareUrl = window.location.href;
 
   return (
@@ -227,7 +239,10 @@ const ProductDetail = () => {
                   variant="ghost"
                   size="icon"
                   className="h-9 w-9"
-                  onClick={() => setQuantity(Math.max(1, quantity - 1))}
+                  onClick={() =>
+                    setQuantity((current) => Math.max(1, current - 1))
+                  }
+                  disabled={quantity <= 1}
                 >
                   <Minus className="h-4 w-4" />
                 </Button>
@@ -236,7 +251,15 @@ const ProductDetail = () => {
                   variant="ghost"
                   size="icon"
                   className="h-9 w-9"
-                  onClick={() => setQuantity(quantity + 1)}
+                  onClick={() =>
+                    setQuantity((current) =>
+                      Math.min(selectedProduct.quantity, current + 1)
+                    )
+                  }
+                  disabled={
+                    selectedProduct.quantity === 0 ||
+                    quantity >= selectedProduct.quantity
+                  }
                 >
                   <Plus className="h-4 w-4" />
                 </Button>
@@ -255,7 +278,9 @@ const ProductDetail = () => {
                     className="flex-1"
                     onClick={handleAddToCart}
                     disabled={
-                      isAddingToCart || selectedProduct.quantity === 0
+                      isAddingToCart ||
+                      selectedProduct.quantity === 0 ||
+                      quantity > selectedProduct.quantity
                     }
                   >
                     {isAddingToCart ? (
@@ -273,6 +298,13 @@ const ProductDetail = () => {
                     variant="outline"
                     size="icon"
                     onClick={handleToggleWishlist}
+                    disabled={isWishlistPending}
+                    aria-busy={isWishlistPending}
+                    aria-label={
+                      inWishlist
+                        ? t("product.remove_wishlist", "Remove from wishlist")
+                        : t("product.add_wishlist", "Add to wishlist")
+                    }
                   >
                     <Heart
                       className={`h-4 w-4 ${

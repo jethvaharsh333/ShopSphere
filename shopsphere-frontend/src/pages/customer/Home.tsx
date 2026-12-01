@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ChevronRight } from 'lucide-react';
@@ -20,6 +20,7 @@ const Home = () => {
   const { addItem } = useCart();
   const { isInWishlist, addItem: addWish, removeItem: removeWish, items: wishlistItems } = useWishlist();
   const { requireAuth } = useAuthAction();
+  const [selectedCategoryIds, setSelectedCategoryIds] = useState<string[]>([]);
 
   useEffect(() => {
     loadProducts({ isFeatured: true });
@@ -44,12 +45,79 @@ const Home = () => {
     })
   };
 
-  const featuredProducts = products.filter((p) => p.isFeatured).slice(0, 8);
+  const FEATURED_LIMIT = 8;
+  const allFeaturedProducts = products.filter((p) => p.isFeatured);
+
+  const getDescendantCategoryIds = (parentId: string): string[] => {
+    const childIds = categories
+      .filter((category) => category.parentId === parentId)
+      .map((category) => category.categoryId);
+
+    return childIds.flatMap((childId) => [childId, ...getDescendantCategoryIds(childId)]);
+  };
+
+  const featuredProducts = (() => {
+    if (selectedCategoryIds.length === 0) {
+      return allFeaturedProducts.slice(0, FEATURED_LIMIT);
+    }
+
+    const buckets = selectedCategoryIds.map((categoryId) => {
+      const allowedIds = new Set([
+        categoryId,
+        ...getDescendantCategoryIds(categoryId),
+      ]);
+      return {
+        categoryId,
+        products: allFeaturedProducts.filter(
+          (product) => product.categoryId && allowedIds.has(product.categoryId)
+        ),
+      };
+    });
+
+    const baseQuota = Math.floor(FEATURED_LIMIT / buckets.length);
+    const remainder = FEATURED_LIMIT % buckets.length;
+    const selected = buckets.map((bucket, index) =>
+      bucket.products.slice(0, baseQuota + (index < remainder ? 1 : 0))
+    );
+    const taken = selected.map((items) => items.length);
+    const result = selected.flat();
+
+    let remainingSlots = FEATURED_LIMIT - result.length;
+    while (remainingSlots > 0) {
+      let added = false;
+      for (let index = 0; index < buckets.length && remainingSlots > 0; index += 1) {
+        if (taken[index] < buckets[index].products.length) {
+          result.push(buckets[index].products[taken[index]]);
+          taken[index] += 1;
+          remainingSlots -= 1;
+          added = true;
+        }
+      }
+      if (!added) break;
+    }
+
+    return result.filter(
+      (product, index, list) =>
+        list.findIndex((item) => item.productId === product.productId) === index
+    );
+  })();
 
   return (
     <div>
       <HeroBanner banners={banners} />
-      <CategoryBar categories={categories} />
+      <CategoryBar
+        categories={categories}
+        mode="controlled"
+        selectedCategoryIds={selectedCategoryIds}
+        onToggleCategory={(categoryId) =>
+          setSelectedCategoryIds((current) =>
+            current.includes(categoryId)
+              ? current.filter((id) => id !== categoryId)
+              : [...current, categoryId]
+          )
+        }
+        onClearCategories={() => setSelectedCategoryIds([])}
+      />
 
       {/* Featured Products */}
       <section className="container py-12">
@@ -91,10 +159,24 @@ const Home = () => {
 
         {!loadingProducts && featuredProducts.length === 0 && (
           <div className="text-center py-12 text-muted-foreground">
-            <p>{t('home.no_featured')}</p>
-            <Button variant="link" asChild className="mt-2">
-              <Link to="/products">{t('home.browse_all')}</Link>
-            </Button>
+            <p>
+              {selectedCategoryIds.length > 0
+                ? 'No featured products found in the selected categories.'
+                : t('home.no_featured')}
+            </p>
+            {selectedCategoryIds.length > 0 ? (
+              <Button
+                variant="link"
+                className="mt-2"
+                onClick={() => setSelectedCategoryIds([])}
+              >
+                Clear category filters
+              </Button>
+            ) : (
+              <Button variant="link" asChild className="mt-2">
+                <Link to="/products">{t('home.browse_all')}</Link>
+              </Button>
+            )}
           </div>
         )}
       </section>

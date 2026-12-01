@@ -122,7 +122,6 @@ const ProductListing = () => {
     if (nextPage <= 1) params.delete("page");
     else params.set("page", nextPage.toString());
     setSearchParams(params);
-    window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const handleAddToCart = (productId: string) => {

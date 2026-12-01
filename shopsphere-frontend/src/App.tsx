@@ -46,6 +46,7 @@ import ForgotPassword from "@/features/auth/components/ForgotPassword";
 import ResetPassword from "@/features/auth/components/ResetPassword";
 import PaymentReturn from "./pages/customer/PaymentReturn";
 import { FloatingCartWrapper } from "./components/common/FloatingCartWrapper";
+import { ScrollToTop } from "./components/common/ScrollToTop";
 import { PaymentCancel, PaymentSuccess } from "./pages/customer/PaymentStatus";
 import ProtectedRoutes from "./Routes/ProtectedRoutes";
 import AdminChatPage from "./pages/admin/AdminChatPage";
@@ -79,6 +80,7 @@ const App = () => {
           <TooltipProvider>
             <Toaster position="top-right" reverseOrder={true} />
             <BrowserRouter>
+              <ScrollToTop />
               {/* <FloatingCartWrapper /> */}
               <Routes>
                 {/* Auth Routes (standalone, no navbar/footer) */}

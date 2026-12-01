@@ -732,15 +732,6 @@ export function FloatingChatbot() {
                                 variant="ghost"
                                 size="icon"
                                 className="h-8 w-8 text-primary-foreground/80 hover:text-primary-foreground hover:bg-white/20 rounded-full"
-                                onClick={handleRedirectArch}
-                                title="View Chatbot Architecture"
-                            >
-                                <Landmark className="h-4 w-4" />
-                            </Button>
-                            <Button
-                                variant="ghost"
-                                size="icon"
-                                className="h-8 w-8 text-primary-foreground/80 hover:text-primary-foreground hover:bg-white/20 rounded-full"
                                 onClick={handleClearChat}
                                 title="Clear chat history"
                             >

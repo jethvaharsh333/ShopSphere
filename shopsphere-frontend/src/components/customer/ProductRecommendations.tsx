@@ -82,7 +82,7 @@ export const ProductRecommendations = ({
                         (i) => i.productId === recommended.productId
                       );
                       if (existing) {
-                        removeFromWishlist(existing.id);
+                        removeFromWishlist(existing.wishlistId);
                       } else {
                         addToWishlist(recommended.productId);
                       }

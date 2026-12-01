@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 
 import { useAuth } from "@/features/auth/auth.hooks";
 import { getAuthErrorMessage } from "@/features/auth/auth.utils";
+import { AuthBrandLink } from "@/features/auth/components/AuthBrandLink";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -39,7 +40,8 @@ const ForgotPassword = () => {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-muted/30 px-4 py-10">
+    <div className="relative flex min-h-screen items-center justify-center bg-muted/30 px-4 py-10">
+      <AuthBrandLink />
       <Card className="w-full max-w-md">
         <CardHeader className="space-y-1">
           <CardTitle className="text-2xl font-bold">Forgot password?</CardTitle>

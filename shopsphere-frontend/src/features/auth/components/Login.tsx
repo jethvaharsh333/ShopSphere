@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import toast from "react-hot-toast";
@@ -7,6 +7,7 @@ import { Loader2 } from "lucide-react";
 import { useAuth } from "@/features/auth/auth.hooks";
 import { getAuthErrorMessage } from "@/features/auth/auth.utils";
 import type { ApiErrorPayload } from "@/features/auth/auth.types";
+import { AuthBrandLink } from "@/features/auth/components/AuthBrandLink";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -30,6 +31,7 @@ const Login = () => {
   const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null);
   const [cooldown, setCooldown] = useState(0);
   const [isResending, setIsResending] = useState(false);
+  const passwordInputRef = useRef<HTMLInputElement>(null);
 
   const location = useLocation();
   const from =
@@ -65,7 +67,9 @@ const Login = () => {
         return;
       }
 
+      setPassword("");
       setError("Incorrect email or password");
+      requestAnimationFrame(() => passwordInputRef.current?.focus());
     }
   };
 
@@ -99,7 +103,8 @@ const Login = () => {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-muted/30 px-4 py-10">
+    <div className="relative flex min-h-screen items-center justify-center bg-muted/30 px-4 py-10">
+      <AuthBrandLink />
       <Card className="w-full max-w-md">
         <CardHeader className="space-y-1">
           <CardTitle className="text-2xl font-bold">
@@ -138,6 +143,7 @@ const Login = () => {
               </div>
               <Input
                 id="password"
+                ref={passwordInputRef}
                 type="password"
                 placeholder="••••••••"
                 required

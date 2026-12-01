@@ -10,6 +10,7 @@ export const useWishlist = () => {
     loading: state?.items?.loading ?? false,
     error: state?.items?.error ?? null,
     adding: state?.add?.loading ?? false,
+    pendingProductIds: state?.pendingProductIds ?? [],
 
     loadWishlist: () => dispatch(fetchWishlist()),
     addItem: (productId: string) => dispatch(addToWishlist({ productId })),

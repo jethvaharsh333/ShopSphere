@@ -112,11 +112,11 @@ export function ProductFilter({ onApply, initialFilters, categories }: ProductFi
                                         return (
                                             <div key={parent.categoryId}>
                                                 <SelectItem value={parent.categoryId} className="font-medium text-foreground">
-                                                    {parent.name} (All)
+                                                    {parent.name}
                                                 </SelectItem>
                                                 {subs.map((sub) => (
-                                                    <SelectItem key={sub.categoryId} value={sub.categoryId} className="pl-6 text-muted-foreground">
-                                                        ↳ {sub.name}
+                                                    <SelectItem key={sub.categoryId} value={sub.categoryId} className="ml-2 text-muted-foreground">
+                                                        {sub.name}
                                                     </SelectItem>
                                                 ))}
                                             </div>

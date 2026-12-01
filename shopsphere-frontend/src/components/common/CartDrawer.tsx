@@ -2,12 +2,15 @@ import { motion, AnimatePresence } from "framer-motion";
 import Cart from "@/pages/customer/Cart";
 import { useTranslation } from "react-i18next";
 import { createPortal } from "react-dom";
-// In CartDrawer.tsx - Small improvement
+import { useLockBodyScroll } from "@/hooks/useLockBodyScroll";
+
 export function CartDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { t } = useTranslation();
 
+  useLockBodyScroll(open);
+
   return createPortal(
-    <AnimatePresence mode="wait"> {/* Add mode="wait" */}
+    <AnimatePresence mode="wait">
       {open && (
         <>
           {/* Backdrop */}
@@ -28,10 +31,15 @@ export function CartDrawer({ open, onClose }: { open: boolean; onClose: () => vo
             animate={{ x: 0 }}
             exit={{ x: "100%" }}
             transition={{ duration: 0.3, ease: "easeOut" }}
-            className="fixed top-0 right-0 h-full w-full sm:w-[600px] bg-white shadow-lg z-[9999] overflow-y-auto"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="cart-drawer-title"
+            className="fixed top-0 right-0 z-[9999] flex h-[100dvh] w-full flex-col overflow-hidden bg-white shadow-lg sm:w-[600px]"
           >
-            <div className="flex justify-between p-4 border-b">
-              <h1 className="text-lg font-bold tracking-tight">{t("cart.title")}</h1>
+            <div className="flex shrink-0 items-center justify-between border-b p-4">
+              <h1 id="cart-drawer-title" className="text-lg font-bold tracking-tight">
+                {t("cart.title")}
+              </h1>
               <button
                 onClick={onClose}
                 className="text-sm font-medium text-gray-600 hover:text-gray-900"
@@ -40,7 +48,10 @@ export function CartDrawer({ open, onClose }: { open: boolean; onClose: () => vo
                 ✕ Close
               </button>
             </div>
-            <Cart onCheckout={onClose} />
+
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+              <Cart onCheckout={onClose} />
+            </div>
           </motion.div>
         </>
       )}

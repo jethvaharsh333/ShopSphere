@@ -8,7 +8,7 @@ export function Footer() {
 
   return (
     <footer className="border-t bg-muted/30">
-      <div className="container py-12">
+      <div className="container py-6">
         <div className="grid grid-cols-1 gap-8 sm:justify-items-center sm:grid-cols-3">
           {/* Brand */}
           <div>
@@ -96,7 +96,7 @@ export function Footer() {
           </div> */}
         </div>
 
-        <Separator className="my-8" />
+        <Separator className="my-4" />
 
         <p className="text-center text-sm text-muted-foreground">
           &copy; {new Date().getFullYear()} ShopSphere.{" "}
