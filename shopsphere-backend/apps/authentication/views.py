@@ -6,6 +6,7 @@ from django.utils import timezone
 from rest_framework import permissions, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from rest_framework_simplejwt.exceptions import InvalidToken, TokenError
 from rest_framework_simplejwt.token_blacklist.models import (
     BlacklistedToken,
     OutstandingToken,
@@ -13,6 +14,7 @@ from rest_framework_simplejwt.token_blacklist.models import (
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView
 
+from apps.interactions.services import cart_service
 from apps.users.models import User
 
 from .emails import send_password_reset_email, send_verification_email
@@ -52,8 +54,39 @@ def _blacklist_user_refresh_tokens(user):
         BlacklistedToken.objects.get_or_create(token=outstanding_token)
 
 
+def _assign_guest_cart_to_user(request, user):
+    """Merge the guest cart cookie into the user's cart.
+
+    Returns True when the cookie is safe to clear. A cart failure must never
+    block a successful login or registration.
+    """
+    try:
+        guest_cart, _ = cart_service.get_guest_cart(request)
+        if guest_cart is None:
+            return True
+        return cart_service.merge_guest_cart_into_user(guest_cart, user) is not None
+    except Exception:
+        logger.exception("Could not assign guest cart to user %s", user.pk)
+        return False
+
+
 class LoginView(TokenObtainPairView):
     serializer_class = CustomTokenObtainPairSerializer
+
+    def post(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        try:
+            serializer.is_valid(raise_exception=True)
+        except TokenError as exc:
+            raise InvalidToken(exc.args[0])
+
+        user = serializer.user
+        cookie_can_be_cleared = _assign_guest_cart_to_user(request, user)
+
+        response = Response(serializer.validated_data, status=status.HTTP_200_OK)
+        if cookie_can_be_cleared:
+            cart_service.clear_guest_cart_cookie(response)
+        return response
 
 
 class RegisterView(APIView):
@@ -71,6 +104,8 @@ class RegisterView(APIView):
                 lifetime=VERIFICATION_TOKEN_LIFETIME,
             )
 
+        cookie_can_be_cleared = _assign_guest_cart_to_user(request, user)
+
         email_sent = True
         try:
             send_verification_email(user, raw_token)
@@ -84,7 +119,7 @@ class RegisterView(APIView):
             else "Account created, but we couldn't send the verification email. Please resend it."
         )
 
-        return Response(
+        response = Response(
             {
                 "message": message,
                 "email": user.email,
@@ -93,6 +128,9 @@ class RegisterView(APIView):
             },
             status=status.HTTP_201_CREATED,
         )
+        if cookie_can_be_cleared:
+            cart_service.clear_guest_cart_cookie(response)
+        return response
 
 
 class VerifyEmailView(APIView):
@@ -267,7 +305,9 @@ class LogoutView(APIView):
 
             token = RefreshToken(refresh_token)
             token.blacklist()
-            return Response(status=status.HTTP_205_RESET_CONTENT)
+            response = Response(status=status.HTTP_205_RESET_CONTENT)
+            cart_service.clear_guest_cart_cookie(response)
+            return response
         except Exception as exc:
             return Response(
                 {"error": str(exc)}, status=status.HTTP_400_BAD_REQUEST

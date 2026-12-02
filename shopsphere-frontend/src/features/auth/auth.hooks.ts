@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useAppDispatch, useAppSelector } from "@/hooks";
 import {
   forgotPasswordUser,
@@ -45,4 +46,24 @@ export const useAuth = () => {
     logout: () => dispatch(logoutUser()),
     clearError: () => dispatch(clearAuthError()),
   };
+};
+
+export const useLogout = () => {
+  const dispatch = useAppDispatch();
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
+
+  const logout = async () => {
+    if (isLoggingOut) return;
+
+    setIsLoggingOut(true);
+    try {
+      await dispatch(logoutUser()).unwrap();
+    } catch {
+      // The auth slice exposes the failure; keep the current session intact.
+    } finally {
+      setIsLoggingOut(false);
+    }
+  };
+
+  return { isLoggingOut, logout };
 };

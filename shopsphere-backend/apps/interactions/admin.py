@@ -1,10 +1,15 @@
 from django.contrib import admin
-from .models import CartItem, Wishlist, ProductReview
+from .models import Cart, CartItem, Wishlist, ProductReview
+
+@admin.register(Cart)
+class CartAdmin(admin.ModelAdmin):
+    list_display = ("cart_id", "user", "created_at", "expires_at")
+    search_fields = ("cart_id", "user__email")
 
 @admin.register(CartItem)
 class CartItemAdmin(admin.ModelAdmin):
-    list_display = ("user_id", "product_id", "quantity", "added_at")
-    search_fields = ("user_id__email", "product_id__name")
+    list_display = ("cart", "product_id", "quantity", "added_at")
+    search_fields = ("cart__user__email", "product_id__name")
 
 @admin.register(Wishlist)
 class WishlistAdmin(admin.ModelAdmin):

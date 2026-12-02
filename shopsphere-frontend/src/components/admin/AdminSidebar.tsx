@@ -149,6 +149,7 @@ import {
   User,
   FolderTree,
   BarChart3,
+  Loader2,
   LogOut,
   HelpingHand,
   HelpCircleIcon,
@@ -168,7 +169,7 @@ import {
   SidebarFooter,
   useSidebar,
 } from "@/components/ui/sidebar";
-import { useAuth } from "@/features/auth/auth.hooks";
+import { useLogout } from "@/features/auth/auth.hooks";
 import { Button } from "@/components/ui/button";
 import { title } from "process";
 
@@ -205,7 +206,7 @@ export function AdminSidebar() {
   const { state } = useSidebar();
   const collapsed = state === "collapsed";
   const location = useLocation();
-  const { logout } = useAuth();
+  const { isLoggingOut, logout } = useLogout();
 
   const isActive = (path: string) => {
     if (path === "/admin") {
@@ -262,10 +263,18 @@ export function AdminSidebar() {
         <Button
           variant="ghost"
           className="w-full justify-start gap-3 text-muted-foreground hover:text-foreground"
-          onClick={() => logout()}
+          onClick={() => void logout()}
+          disabled={isLoggingOut}
+          aria-busy={isLoggingOut}
         >
-          <LogOut className="h-4 w-4" />
-          {!collapsed && <span>Logout</span>}
+          {isLoggingOut ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : (
+            <LogOut className="h-4 w-4" />
+          )}
+          {!collapsed && (
+            <span>{isLoggingOut ? "Logging out..." : "Logout"}</span>
+          )}
         </Button>
       </SidebarFooter>
     </Sidebar>

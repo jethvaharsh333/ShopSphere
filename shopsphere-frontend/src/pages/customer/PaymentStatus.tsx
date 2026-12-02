@@ -4,12 +4,20 @@ import { CheckCircle2, XCircle, ArrowRight, ShoppingBag } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { useCart } from "@/features/customer/cart/cart.hooks";
+import { useOrderConfetti } from "@/hooks/useOrderConfetti";
+import Confetti from "react-confetti";
 
 export const PaymentSuccess = () => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const { emptyCart } = useCart();
   const orderId = searchParams.get("orderId");
+  const { showConfetti } = useOrderConfetti(
+    orderId ?? undefined,
+    "Payment successful! Your order has been placed.",
+    7000,
+    { celebrateOnMount: true },
+  );
 
   useEffect(() => {
     emptyCart();
@@ -17,6 +25,7 @@ export const PaymentSuccess = () => {
 
   return (
     <div className="container flex flex-col items-center justify-center min-h-[60vh] text-center">
+      {showConfetti && <Confetti recycle={false} numberOfPieces={300} />}
       <CheckCircle2 className="w-16 h-16 text-green-500 mb-4" />
       <h1 className="text-3xl font-bold mb-2">Payment Successful!</h1>
       <p className="text-muted-foreground mb-8">

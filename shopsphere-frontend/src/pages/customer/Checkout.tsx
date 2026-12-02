@@ -92,10 +92,15 @@ const Checkout = () => {
     
     if (paymentMethod === "online" && response.checkoutUrl) {
       window.location.href = response.checkoutUrl;
-    } else {
-      emptyCart();
-      navigate(`/orders/${response.orderId}`);
+      return;
     }
+
+    if (paymentMethod === "cod") {
+      localStorage.setItem("lastOrderId", response.orderId);
+    }
+
+    emptyCart();
+    navigate(`/orders/${response.orderId}`);
   };
 
   if (items.length === 0) {

@@ -5,6 +5,7 @@ import {
   User,
   Menu,
   LogOut,
+  Loader2,
   Package,
   MapPin,
   Bell,
@@ -15,7 +16,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useTranslation } from "react-i18next";
-import { useAuth } from "@/features/auth/auth.hooks";
+import { useAuth, useLogout } from "@/features/auth/auth.hooks";
 import { useShop } from "@/features/customer/shop/shop.hooks";
 import { SearchBar } from "./SearchBar";
 import { LanguageSwitcher } from "../common/LanguageSwitcher";
@@ -42,7 +43,8 @@ import { CartButton } from "./CartButton";
 
 export function Navbar() {
   const { t } = useTranslation();
-  const { user, isAuthenticated, logout } = useAuth();
+  const { user, isAuthenticated } = useAuth();
+  const { isLoggingOut, logout } = useLogout();
   const { compareList } = useShop();
   const [isCartOpen, setIsCartOpen] = useState(false);
   const navigate = useNavigate();
@@ -247,8 +249,22 @@ export function Navbar() {
                     <MapPin className="mr-2 h-4 w-4" /> {t("nav.addresses")}
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem onClick={() => logout()}>
-                    <LogOut className="mr-2 h-4 w-4" /> {t("nav.logout")}
+                  <DropdownMenuItem
+                    disabled={isLoggingOut}
+                    aria-busy={isLoggingOut}
+                    onSelect={(event) => {
+                      event.preventDefault();
+                      void logout();
+                    }}
+                  >
+                    {isLoggingOut ? (
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    ) : (
+                      <LogOut className="mr-2 h-4 w-4" />
+                    )}
+                    {isLoggingOut
+                      ? t("nav.logging_out", "Logging out...")
+                      : t("nav.logout")}
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>

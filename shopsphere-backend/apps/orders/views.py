@@ -45,7 +45,7 @@ class OrderViewSet(viewsets.ModelViewSet):
         return qs.filter(user=user).order_by('-created_at')
 
     def create(self, request, *args, **kwargs):
-        cart_items = CartItem.objects.filter(user_id=request.user).select_related('product_id')
+        cart_items = CartItem.objects.filter(cart__user=request.user).select_related('product_id')
 
         if not cart_items.exists():
             return Response(
@@ -172,7 +172,7 @@ class StripeWebhookView(viewsets.ViewSet):
                         status='success'
                     )
 
-                    CartItem.objects.filter(user_id=user_id).delete()
+                    CartItem.objects.filter(cart__user_id=user_id).delete()
 
                     print(f" Payment Success for Order {order_id}")
 

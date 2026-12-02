@@ -355,6 +355,22 @@ CORS_ALLOW_HEADERS = [
     'ngrok-skip-browser-warning',  # ← Add this for ngrok!
 ]
 
+# Guest cart cookie settings
+GUEST_CART_COOKIE_NAME = os.getenv('GUEST_CART_COOKIE_NAME', 'guest_cart_id')
+GUEST_CART_COOKIE_PATH = os.getenv('GUEST_CART_COOKIE_PATH', '/api')
+GUEST_CART_COOKIE_SAMESITE = os.getenv('GUEST_CART_COOKIE_SAMESITE', 'Lax')
+GUEST_CART_TTL_DAYS = int(os.getenv('GUEST_CART_TTL_DAYS', '30'))
+GUEST_CART_COOKIE_MAX_AGE = GUEST_CART_TTL_DAYS * 24 * 60 * 60
+
+_cookie_secure_env = os.getenv('GUEST_CART_COOKIE_SECURE')
+if _cookie_secure_env is None:
+    GUEST_CART_COOKIE_SECURE = not DEBUG
+else:
+    GUEST_CART_COOKIE_SECURE = _cookie_secure_env.lower() in ('true', '1', 't')
+
+if GUEST_CART_COOKIE_SAMESITE.lower() == 'none':
+    GUEST_CART_COOKIE_SECURE = True
+
 # Email Configuration
 EMAIL_BACKEND = os.getenv(
     'EMAIL_BACKEND',

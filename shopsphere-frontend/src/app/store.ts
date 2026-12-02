@@ -66,7 +66,7 @@ const appReducer = combineReducers({
 
 });
 
-const rootReducer = (state: any, action: any) => {
+const rootReducer: typeof appReducer = (state, action) => {
   // if (action.type === "auth/logout/fulfilled") {
   //   // Clear all redux state on logout
   //   // state = undefined;
@@ -80,7 +80,8 @@ const persistConfig = {
   key: "root",
   storage,
   // Whitelist: only persist these reducers
-  whitelist: ["auth", "cart", "wishlist", "recentlyViewed", "profile"],
+  // Cart items stay server-side; the browser only keeps the guest cart cookie.
+  whitelist: ["auth", "wishlist", "recentlyViewed", "profile"],
   // Blacklist: don't persist these reducers
   blacklist: [
     "product",

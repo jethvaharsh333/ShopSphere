@@ -1,8 +1,8 @@
- import { Bell, Menu, Search } from 'lucide-react';
+ import { Bell, Loader2, Menu, Search } from 'lucide-react';
  import { Button } from '@/components/ui/button';
  import { Input } from '@/components/ui/input';
  import { SidebarTrigger } from '@/components/ui/sidebar';
- import { useAuth } from '@/features/auth/auth.hooks';
+ import { useAuth, useLogout } from '@/features/auth/auth.hooks';
  import {
    DropdownMenu,
    DropdownMenuContent,
@@ -14,7 +14,8 @@
  import { Avatar, AvatarFallback } from '@/components/ui/avatar';
  
  export function AdminHeader() {
-   const { user, logout } = useAuth();
+   const { user } = useAuth();
+   const { isLoggingOut, logout } = useLogout();
  
    const initials = user
      ? `${user.firstName?.charAt(0) || ''}${user.lastName?.charAt(0) || user.email.charAt(0).toUpperCase()}`
@@ -63,8 +64,18 @@
                </div>
              </DropdownMenuLabel>
              <DropdownMenuSeparator />
-             <DropdownMenuItem onClick={() => logout()}>
-               Log out
+             <DropdownMenuItem
+               disabled={isLoggingOut}
+               aria-busy={isLoggingOut}
+               onSelect={(event) => {
+                 event.preventDefault();
+                 void logout();
+               }}
+             >
+               {isLoggingOut && (
+                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+               )}
+               {isLoggingOut ? 'Logging out...' : 'Log out'}
              </DropdownMenuItem>
            </DropdownMenuContent>
          </DropdownMenu>

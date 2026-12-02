@@ -97,13 +97,13 @@ const App = () => {
                   <Route path="/products" element={<ProductListing />} />
                   <Route path="/products/:id" element={<ProductDetail />} />
                   <Route path="/compare" element={<Compare />} />
+                  <Route path="/cart" element={<Cart />} />
 
                   <Route
                     element={
                       <ProtectedRoutes allowedRoles={["admin", "customer"]} />
                     }
                   >
-                    <Route path="/cart" element={<Cart />} />
                     <Route path="/wishlist" element={<Wishlist />} />
                     <Route path="/checkout" element={<Checkout />} />
                     <Route path="/payment/return" element={<PaymentReturn />} />

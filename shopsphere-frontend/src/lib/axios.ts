@@ -7,6 +7,7 @@ export const apiBaseUrl = rawBaseUrl.endsWith("/") ? rawBaseUrl.slice(0, -1) : r
 
 const api = axios.create({
   baseURL: apiBaseUrl,
+  withCredentials: true,
   headers: {
     "Content-Type": "application/json",
   },
@@ -26,7 +27,11 @@ api.interceptors.request.use(
 
 let isSetup = false;
 
-export const setupInterceptors = (store: any) => {
+type InterceptorStore = {
+  dispatch: (action: { type: string }) => unknown;
+};
+
+export const setupInterceptors = (store: InterceptorStore) => {
   if (isSetup) return;
   isSetup = true;
 

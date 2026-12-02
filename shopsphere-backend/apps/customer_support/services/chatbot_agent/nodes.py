@@ -583,7 +583,7 @@ class ChatbotNodes:
         if not user:
             return {"customer_cart": {"items": [], "total": 0.0, "item_count": 0}}
 
-        cart_qs    = CartItem.objects.filter(user_id=user).select_related('product_id')
+        cart_qs    = CartItem.objects.filter(cart__user=user).select_related('product_id')
         cart_items = []
         cart_total = 0.0
 

@@ -29,9 +29,7 @@ const Home = () => {
   }, []);
 
   const handleAddToCart = (productId: string) => {
-    requireAuth(() => {
-      addItem(productId);
-    })
+    addItem(productId);
   };
 
   const handleToggleWishlist = (productId: string) => {

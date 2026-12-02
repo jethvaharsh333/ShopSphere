@@ -43,7 +43,7 @@ class AIChatbotService:
             context_lines.append("No recent orders.")
             
         # 2. Current Cart
-        cart_items = CartItem.objects.filter(user_id=user)
+        cart_items = CartItem.objects.filter(cart__user=user)
         if cart_items.exists():
             context_lines.append("\nCurrent Cart Items:")
             for item in cart_items:

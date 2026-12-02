@@ -1,16 +1,13 @@
-import { useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Trash2, Minus, Plus, ShoppingBag, ArrowRight, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useAuth } from '@/features/auth/auth.hooks';
 import { useCart } from '@/features/customer/cart/cart.hooks';
 
 const Cart = ({ onCheckout }: { onCheckout?: () => void }) => {
   const { t } = useTranslation();
-  const { user, isAuthenticated } = useAuth();
   const location = useLocation();
   const {
     items,
@@ -23,22 +20,6 @@ const Cart = ({ onCheckout }: { onCheckout?: () => void }) => {
     removingCartItemIds,
   } = useCart();
   const viewOn = ["/cart"];
-
-  useEffect(() => {
-    if (user) {
-      loadCart();
-    } 
-  }, [user]);
-
-  if (!isAuthenticated) {
-    return (
-      <div className="container py-16 text-center">
-        <ShoppingBag className="h-16 w-16 mx-auto text-muted-foreground mb-4" />
-        <h1 className="text-2xl font-bold mb-2">{t('cart.sign_in_view')}</h1>
-        <Button asChild><Link to="/login">{t('nav.login')}</Link></Button>
-      </div>
-    );
-  }
 
   if (!loading && items.length === 0) {
     return (
@@ -117,7 +98,7 @@ const Cart = ({ onCheckout }: { onCheckout?: () => void }) => {
       <div className="container py-16 text-center">
         <h1 className="text-2xl font-bold mb-2 text-destructive">{t('common.error')}</h1>
         <p className="text-muted-foreground">{error}</p>
-        <Button onClick={() => user && loadCart()}>Retry</Button>
+        <Button onClick={() => loadCart()}>Retry</Button>
       </div>
     );
   }

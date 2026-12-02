@@ -64,7 +64,7 @@ const ProductDetail = () => {
   }, [id]);
 
   const handleAddToCart = async () => {
-    if (!user || !selectedProduct) return;
+    if (!selectedProduct) return;
 
     try {
       await addItem(selectedProduct.productId, quantity).unwrap();
@@ -272,47 +272,45 @@ const ProductDetail = () => {
             </div>
 
             <div className="flex gap-3">
+              <Button
+                className="flex-1"
+                onClick={handleAddToCart}
+                disabled={
+                  isAddingToCart ||
+                  selectedProduct.quantity === 0 ||
+                  quantity > selectedProduct.quantity
+                }
+              >
+                {isAddingToCart ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <>
+                    <ShoppingCart className="mr-2 h-4 w-4" />
+                    {selectedProduct.quantity === 0
+                      ? t("common.out_of_stock")
+                      : t("product.add_to_cart")}
+                  </>
+                )}
+              </Button>
               {isAuthenticated && (
-                <>
-                  <Button
-                    className="flex-1"
-                    onClick={handleAddToCart}
-                    disabled={
-                      isAddingToCart ||
-                      selectedProduct.quantity === 0 ||
-                      quantity > selectedProduct.quantity
-                    }
-                  >
-                    {isAddingToCart ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <>
-                        <ShoppingCart className="mr-2 h-4 w-4" />
-                        {selectedProduct.quantity === 0
-                          ? t("common.out_of_stock")
-                          : t("product.add_to_cart")}
-                      </>
-                    )}
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="icon"
-                    onClick={handleToggleWishlist}
-                    disabled={isWishlistPending}
-                    aria-busy={isWishlistPending}
-                    aria-label={
-                      inWishlist
-                        ? t("product.remove_wishlist", "Remove from wishlist")
-                        : t("product.add_wishlist", "Add to wishlist")
-                    }
-                  >
-                    <Heart
-                      className={`h-4 w-4 ${
-                        inWishlist ? "fill-destructive text-destructive" : ""
-                      }`}
-                    />
-                  </Button>
-                </>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  onClick={handleToggleWishlist}
+                  disabled={isWishlistPending}
+                  aria-busy={isWishlistPending}
+                  aria-label={
+                    inWishlist
+                      ? t("product.remove_wishlist", "Remove from wishlist")
+                      : t("product.add_wishlist", "Add to wishlist")
+                  }
+                >
+                  <Heart
+                    className={`h-4 w-4 ${
+                      inWishlist ? "fill-destructive text-destructive" : ""
+                    }`}
+                  />
+                </Button>
               )}
             </div>
           </div>
